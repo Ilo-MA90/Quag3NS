@@ -29,7 +29,12 @@ static const Col C_BG = rgb(0x121419), C_PANEL = rgb(0x1a1d25), C_LINE = rgb(0x2
     C_PAD = rgb(0xb07cf0), C_SEL = rgb(0xffffff), C_RED = rgb(0xe0574a);
 
 // ---------------- files ----------------
-static std::string readFile(const fs::path& p) { std::ifstream f(p, std::ios::binary); std::stringstream ss; ss << f.rdbuf(); return ss.str(); }
+#include "campaign_levels.inc"
+// (a path "campaign:NNN" is one of the game's own levels, inside the program)
+static std::string readFile(const fs::path& p) {
+    const std::string n = p.string();
+    if (n.rfind("campaign:", 0) == 0) { for (int i = 0; i < kCampaignCount; i++) if (n.compare(9, std::string::npos, kCampaign[i].name) == 0) return kCampaign[i].text; return ""; }
+    std::ifstream f(p, std::ios::binary); std::stringstream ss; ss << f.rdbuf(); return ss.str(); }
 static bool writeFile(const fs::path& p, const std::string& s) { std::ofstream f(p, std::ios::binary); f << s; return (bool)f; }
 
 static fs::path homeDir() {
@@ -53,17 +58,6 @@ static fs::path bundledLevels() {
     return p;
 }
 
-// the game's own 100 levels (the Switch's campaign: played in order, with a checkpoint every 5 levels)
-static fs::path bundledCampaign() {
-#ifdef __SWITCH__
-    return "romfs:/campaign";
-#endif
-    char* b = SDL_GetBasePath();
-    fs::path p = b ? fs::path(b) / "campaign" : fs::path("campaign");
-    SDL_free(b);
-    if (!fs::exists(p)) p = "campaign";
-    return p;
-}
 #include "title_art.inc"
 
 // ---------------- the app ----------------
@@ -1673,9 +1667,7 @@ struct App {
         openLevel(0);
         if (switchUI) {
             nxLoadSettings();
-            std::error_code e2;
-            for (auto& e : fs::directory_iterator(bundledCampaign(), e2)) if (e.path().extension() == ".q3l") campFiles.push_back(e.path());
-            std::sort(campFiles.begin(), campFiles.end());
+            for (int i = 0; i < kCampaignCount; i++) campFiles.push_back(fs::path(std::string("campaign:") + kCampaign[i].name));   // (inside the program)
             nxLoadProgress(); nxMakeTitle();
         }
         if (switchUI) { for (int i = 0; i < SDL_NumJoysticks() && !joy; i++) joy = SDL_JoystickOpen(i); }   // (the Switch: raw Joy-Con buttons)

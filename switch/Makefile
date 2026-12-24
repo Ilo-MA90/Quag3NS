@@ -1,8 +1,9 @@
 #---------------------------------------------------------------------------------
 # Quagmire 3 for the Nintendo Switch (homebrew .nro): devkitPro / devkitA64 / libnx + SDL2
 #   make     -> Quagmire3.nro   (copy it to sdmc:/switch/Quagmire3/ and start it from the Homebrew Menu)
-# The game is the same code as the Mac version (../src); the sample levels go inside the .nro (romfs) and are copied
-# to sdmc:/switch/Quagmire3/Levels the first time (My Levels). The game's own 100 levels (../campaign) go inside it too.
+# The game is the same code as the Mac version (../src).
+# (My Levels, sdmc:/switch/Quagmire3/Levels, is for level files copied from the Mac). The game's own 100 levels are
+# inside the program (src/campaign_levels.inc).
 #---------------------------------------------------------------------------------
 .SUFFIXES:
 ifeq ($(strip $(DEVKITPRO)),)
@@ -43,8 +44,7 @@ export NROFLAGS += --icon=$(APP_ICON) --nacp=$(CURDIR)/$(TARGET).nacp --romfsdir
 .PHONY: $(BUILD) clean all levels
 all: levels $(BUILD)
 levels:
-	@mkdir -p $(ROMFS)/levels && cp ../levels/*.q3l $(ROMFS)/levels/
-	@mkdir -p $(ROMFS)/campaign && cp ../campaign/*.q3l $(ROMFS)/campaign/
+	@mkdir -p $(ROMFS)
 $(BUILD): levels
 	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
