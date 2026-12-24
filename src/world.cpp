@@ -365,7 +365,7 @@ static void placeTwin(const Level& L, Sammy& t) {
     t.ammo = 99; t.aim = 2; t.health = kHealthMax; t.dieFlag = false; t.gas = 0; t.stunT = 0;
     t.mult = 1; t.fracX = 0; t.boost = 0; t.held = false; t.jumpBuf = false;
     t.armUp = false; t.onBar = false; t.invinc = false; t.invT = 0;
-    t.kLeft = t.kRight = t.kUp = t.kDown = false; t.qJump = t.qFire = t.qRotor = false;
+    t.kLeft = t.kRight = t.kUp = t.kDown = false; t.qJump = t.qFire = t.qRotor = t.qHat = false;
     t.flashT = 0; t.shots.clear();
     if (t.twinKind == 1) {                                         // the blue hunter doesn't beam in: it pulls itself
         if (t.st == 1) {                                            //  together (Sammy's dying, backwards), then waits 3 s
@@ -737,8 +737,8 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
         else if (t.huntDelay > 0) { t.huntDelay--; m.aim = t.aim; }  // the blue hunter: still coming to
         else if (t.stunT == 0 && !t.twinZap) m = huntInput(L, P, s, t, k);   // hunting (hunter.inc)
         if (t.stunT > 0 || t.twinZap) { int aim = m.aim; m = Input(); m.aim = aim; if (t.stunT > 0) t.stunT--; }
-        if (t.twinZap) t.qJump = t.qFire = t.qRotor = false;
-        else { if (m.jumpPressed) t.qJump = true; if (m.firePressed) t.qFire = true; if (m.rotorPressed) t.qRotor = true; }
+        if (t.twinZap) t.qJump = t.qFire = t.qRotor = t.qHat = false;
+        else { if (m.jumpPressed) t.qJump = true; if (m.firePressed) t.qFire = true; if (m.rotorPressed) t.qRotor = true; if (m.hatPressed) t.qHat = true; }
         {   int cnt = 1; for (size_t i = 0; i < t.shots.size() && i < 5; i++) if (t.shots[i].on) cnt++;
             if (cnt == 1) cnt = 2;
             size_t q = (size_t)(cnt - 2); int age = q < t.shots.size() ? t.shots[q].age : t.rockAge[q];
@@ -846,7 +846,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
     s.events = 0;
     if (s.won || s.dead) return;
     Input inHeld; inHeld.aim = in0.aim;                                 // (a white twin is shooting him: his keys do nothing)
-    if (s.quizHold > 0 && s.health > 0) s.qJump = s.qFire = s.qRotor = false;
+    if (s.quizHold > 0 && s.health > 0) s.qJump = s.qFire = s.qRotor = s.qHat = false;
     const Input& in = s.quizHold > 0 && s.health > 0 ? inHeld : in0;
     s.t++;
     s.sounds.clear();
@@ -856,6 +856,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
     if (in.jumpPressed) s.qJump = true;                                // presses between ticks still count
     if (in.firePressed) s.qFire = true;
     if (in.rotorPressed) s.qRotor = true;
+    if (in.hatPressed) s.qHat = true;
     if (tick) {
         // the order of one of Sammy's ticks (CODE 5 $6B96): keys and Sammy's state machine, the enemies, the rotor,
         // rocks hit enemies, rocks hit Sammy and move, the aim

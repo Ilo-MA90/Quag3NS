@@ -385,6 +385,24 @@ void Look::rocks(const Sammy& s) {                               // a rock, or t
 }
 
 // Sammy's status bar at y 396: health (red, x 75-139), gas (green from x 153, 1 px per 10 gas), lives, rocks (10 dots).
+// The level box's outer line is the colour Sammy gives each set of levels (CODE 4 $2D9C, A5-$6BE): QuickDraw's red,
+// but yellow on backgrounds 3 and 5 and green on 4. Quagmire 3's own backgrounds get red, unless red would not show up
+// on the picture behind the box; then whichever of yellow and green stands out more.
+SDL_Color Look::levelBoxColour(int n) {
+    const SDL_Color red{221, 8, 6, 255}, yellow{252, 243, 5, 255}, green{0, 128, 17, 255};
+    if (n == 3 || n == 5) return yellow;
+    if (n == 4) return green;
+    if (n <= 10 || n - 11 >= kQ3BackgroundCount) return red;
+    const Q3Background& b = kQ3Backgrounds[n - 11];
+    long sr = 0, sg = 0, sb = 0, cnt = 0;
+    for (int y = 0; y < std::min(b.h, 26); y++) for (int x = 0; x < std::min(b.w, 220); x++) {
+        const unsigned char* p = b.rgb + ((size_t)y * b.w + x) * 3; sr += p[0]; sg += p[1]; sb += p[2]; cnt++; }
+    if (!cnt) return red;
+    auto dist = [&](SDL_Color c) { double dr = sr / (double)cnt - c.r, dg = sg / (double)cnt - c.g, db = sb / (double)cnt - c.b; return dr * dr + dg * dg + db * db; };
+    if (dist(red) > 110.0 * 110.0) return red;
+    return dist(yellow) >= dist(green) ? yellow : green;
+}
+
 void Look::hud(const Sammy* s) {
     blit(HUD, 0, 0, 640, 52, 0, 396);
     { SDL_Rect box{75, 409, 65, 15}; SDL_SetRenderDrawColor(r, 0, 0, 0, 255); SDL_RenderFillRect(r, &box); }

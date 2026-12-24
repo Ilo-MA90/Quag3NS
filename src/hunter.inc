@@ -96,7 +96,7 @@ static Sammy huntStandAt(const Sammy& base, int f, int x, int y) {
     c.r = mkRect(x - 6, y - 44, x + 6, y); c.pr = c.r; c.fr = mkRect(78, 49, 90, 93);
     c.st = 0; c.sub = 1; c.aim = 9; c.kind = 1; c.onPlat = true; c.onLift = false; c.pk = PK_FLOOR; c.plat = f;
     c.rotor = false; c.runfold = false; c.held = false; c.jumpBuf = false; c.health = kHealthMax; c.dieFlag = false;
-    c.kLeft = c.kRight = c.kUp = c.kDown = false; c.qJump = c.qFire = c.qRotor = false; c.onBar = false; c.armUp = false;
+    c.kLeft = c.kRight = c.kUp = c.kDown = false; c.qJump = c.qFire = c.qRotor = c.qHat = false; c.onBar = false; c.armUp = false;
     c.shots.clear(); c.lifeLost = false; c.huntDelay = 0;
     return c;
 }

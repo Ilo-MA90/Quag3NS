@@ -1,15 +1,476 @@
-# Quagmire 3: Sammy Awakes (Nintendo Switch)
+# Quagmire 3: engine and level editor
 
-This repository only builds the Switch game (`Quagmire3.nro`, homebrew). The level editor and the Mac app live in the
-other repository; `src/` here is a copy of the editor's game code.
+A new game engine for Quagmire 3, written from scratch in C++ with SDL2, with the level editor built in.
+It is separate from the Sammy port: nothing in `emu/` or `switch/` is used or changed.
 
-- `src/` the game code. The game's 100 levels are inside it (`src/campaign_levels.inc`), so there are no level files to upload.
-- `switch/` the Switch build (Makefile, icon)
-- `.github/workflows/switch.yml` the GitHub build (a copy is `switch-workflow.yml`)
+The Mac app opens in the editor. Press **P** to play the level you are editing, and **Esc** to go back.
 
-To build: Actions -> Build Quagmire 3 for Switch -> Run workflow, then download the `Quagmire3-Switch` artifact and
-copy its `Quagmire3` folder into the SD card's `switch` folder. Start it from the Homebrew Menu.
+## Sammy's look
 
-On the Switch: the title screen, + for a new game, the levels in order with a checkpoint every 5 levels (kept in
-`sdmc:/switch/Quagmire3/progress.txt`), - for the menu (Level Select, My Levels, Sound, Picture, Scanlines, Controls).
-My Levels plays level files copied from the Mac into `sdmc:/switch/Quagmire3/Levels`.
+The level is drawn at Sammy's own 640 x 480 with Sammy's own art, taken from the original game's resources and
+built into the program (`src/sammy_art.inc`, made by `tools/make_sammy_art.py`):
+the robot and all its frames (rolling, setting off, turning round, jumping, ducking, throwing, rotor),
+the level backgrounds (Sammy's 10, picked per level with **K**), the status bar (health, gas, lives, rocks),
+the teleporter domes (start and exit), the fuel can, the rocks, the lock buttons, the signs and Sammy's arm.
+Backgrounds 11 to 67 are Quagmire 3's own tiles (Redwood bark through Swamp cells). They live in
+`art/backgrounds/` and are built into the program as `src/q3_backgrounds.inc` by `tools/make_q3_backgrounds.py`;
+to add more, drop new `Q3_bgNN_name_tile.png` files there, run the script and raise `kBackgroundCount` in
+`src/world.h`. The status line under the level shows the background's number and name.
+Floors, walls and lifts are drawn with Sammy's five platform tile sets (red and white, grey metal, wood, neon,
+stone), one per level: **Y** in the editor (or the Platforms button) picks it. Floors are 8 px deep under their top,
+pieced together as Sammy does (a left end, middle pieces, a right end); on a sloping or curved floor each column of
+the pattern goes under the floor where it is, so a flat floor looks exactly like Sammy's. The status bar covers
+y 396-447, as in Sammy, so floors belong above it.
+
+## Sounds
+
+Sammy's own sounds (all 59 of them, taken from the original game into `src/sammy_sounds.inc` by
+`tools/make_sammy_sounds.py`) play when the game plays them: jumps, landings, throws, hits, each enemy's sounds,
+pick-ups, teleporters, the lock, extra lives... As in Sammy there are two voices; a new sound takes a free one, or
+cuts off the one playing at a lower priority. The rolling sound, as in Sammy, only starts when no other sound of its
+priority is still playing. Every sound the game asks for is checked tick by tick against the original (in the
+side-by-side checks below).
+
+Sammy's sounds are 8-bit at 11 or 22 kHz; played at 44.1/48 kHz they are read with smooth (cubic) interpolation and
+gently filtered at just under half their own rate, as the Mac's output did, so they don't pick up a gritty buzz. The
+Switch opens its sound at its own 48 kHz stereo with a longer buffer, so the sound never runs dry between frames.
+
+## The level box
+
+As in Sammy (CODE 2 $3E5A), while a level is played its number and name are in a box at the top left:
+"Level N  name", black, baseline at (9, 17), in a white box from (4, 4) to 13 px past the text, lined in black, with
+an outer line in the set's colour (Sammy's: QuickDraw red, yellow on backgrounds 3 and 5, green on 4; Quagmire 3's
+own backgrounds get red unless red would not show up on them). It is part of the scenery, so sprites pass over it.
+Sammy draws it in Chicago 12; the program's own bold font stands in for it.
+
+## Ladders
+
+Ladders work exactly as in Sammy (translated from the original and checked tick by tick against recordings of it:
+getting on from below and from the top, climbing both ways, stopping, carrying on, getting off at either end, and
+letting go part way with A or D, which drops him). A ladder joins a floor above to the floor below; Sammy has to be
+standing in front of it (his box touching it) for W to put him on it, and at its top for S. He climbs 16 px every
+13 ticks. In the editor the Ladder tool (D) puts one between the floor you click on and the next floor down; move it
+sideways with Select, delete it with Erase.
+
+## Lifts
+
+Lifts work exactly as in Sammy (translated from the original and checked tick by tick against recordings of it, on
+eight of the original levels: riding them, rolling and jumping on and off, landing on them, being carried across and up
+and down, flying into them with the rotor, and the enemies that react to them). A lift is a bar 31 px wide (or 62 when
+wide) that moves to and fro, across or up and down, at 1-4 px a tick, turning round at its two limits. Sammy rolls
+onto one from a floor level with it, or lands on one; standing on it, he rides it. As in Sammy, getting off means
+dropping: a floor at the same height as a lift can't be rolled onto from it, so put floors you get off onto a little
+lower (or jump). Up to 5 lifts in a level, as in Sammy.
+
+In the editor the Lift tool (I) places one going across; select it and press X to make it go up and down, Z for the
+wide one, 9 / 0 for its speed (the lowest speed turns it round), - / = for how far it goes (shown by the dashed
+line). Move it with Select or the arrow keys; delete it with Erase. The sample level "014 Going Up" uses two.
+
+## Walls, bars, trapdoors, signs and the code lock
+
+All of these work exactly as in Sammy (translated from the original and checked tick by tick against recordings of
+it on original levels that have them).
+
+- **Walls (W):** upright posts, 8 px wide. Sammy can't roll or fly through one (he is pushed out sideways), lands on
+  its top and can roll off it, and bumps his head on its bottom with the rotor. A *pillar* breaks rocks; a *rail*
+  lets them through (**X** switches). Click where the top goes: it reaches down to the floor below; **- / =** change
+  its height. Up to 8 in a level (Sammy's last two wall slots are the sides of the screen).
+- **Bars (A):** rails to hang from. Jumping or falling, **Q** puts Sammy's arm up; if it reaches a bar he grabs it
+  and hangs. Hanging, **A / D** move him along it, **Space** lets go. **- / =** change its length. Up to 6.
+- **Trapdoors (J):** click on a floor to put one in it (up to 3 a floor; click again to take it away). It drops open
+  when anything rolls onto it, and stays open.
+- **Solid floors:** select a floor and press **X**: rocks break on it instead of passing through (drawn in the tile
+  set's other colour).
+- **Signs (Q):** Sammy's little info terminals. Click above a floor, then type the message (a | starts a new line).
+  In play, **Q** next to it shows the message and the game waits for a key, as in Sammy. Selected: **R** edits the
+  message, **9 / 0** the colour. Up to 5.
+- **The code lock (C):** a row of 2-5 coloured buttons over a floor (one lock a level, as in Sammy). Each time the
+  level starts it makes up a code (as Sammy does, with the game's own random numbers); standing at a button, **Q**
+  presses it. The right presses in the right order open it: a lift appears, or a wall goes away (**X** picks which).
+  A wrong code just starts it again. Selected: **9 / 0** buttons, **- / =** code length.
+
+The samples "015 The Code" and "016 Hang On" use them.
+
+## Finishing a level: the exit teleporter
+
+As in Sammy, a level is finished by getting from the start to the exit teleporter: stand under its dome and press
+**Q**. Sammy reaches up to it, beams away (both animations are the original's), and the next level file in the
+folder starts, keeping score, lives, health, gas and rocks. Sammy arrives under the start dome. Teleporters inside a
+level come in numbered pairs and work the same way (Q under one, and he appears under the other). Unlike Sammy, which
+loaded the level again around him, only Sammy moves: lifts, enemies, trapdoors and the lock carry on smoothly, and the "All right!" voice is kept
+for leaving by the exit. One change from Sammy: losing a life always puts him back under the level's start
+teleporter, not under the teleporter he last came in by, so a teleporter can be used as a trap. Older level files with a "goal" floor still open: the middle of that floor becomes the
+exit.
+
+While playing, the game fills the window (Cmd+F for full screen); Esc goes back to the editor.
+
+## Enemies, health, score and lives
+
+All of Sammy's enemy types can be placed (Enemies tool, **N**: pick one in the picture palette, click to place it;
+on a floor it stands on the floor, a bat hangs under the floor above where you click). **X** turns it round,
+**9 / 0** and **- / =** change its two settings (the panel says what they do for that enemy).
+
+Each enemy runs Sammy's own routine for its type, translated line by line from the original game's code
+(`src/enemies.cpp`), 30 times a second as in Sammy, with Sammy's own records, frames and numbers. They were checked
+against recordings of the original game, tick by tick: spikes, red bird, hopper, somersaulter, dog, knight, wizard
+and gas thief match exactly; the others match until the moment the original rolls a random number (bats choosing
+a direction, a launcher deciding to fire), which no two runs share.
+
+| Enemy | Does | Settings |
+| --- | --- | --- |
+| Red bird | walks to and fro; a rock stuns it for 142 frames (100 points) | walk length |
+| Bat | hangs under a floor, wakes and flutters towards Sammy; a rock knocks it down (1,500) | |
+| Spikes | spring up on a timer; deadly | timer start, spring at |
+| Hopper | jumps at Sammy when he is on its floor; each rock hit makes it hurt less | damage, jump |
+| Gun turret | aims at Sammy in 7 directions and fires; destroyed after its hits | hits |
+| Cannon | fires cannonballs that bounce along floors; deadly | delay |
+| Icicle | shakes, then falls (3 sizes, up to 90 damage) | shake speed |
+| Wizard | flies across and back, turns away from rocks thrown at it; deadly to touch | hits, speed |
+| Gas thief | flies at Sammy when he has gas and steals it, takes it to its nest; hit it and it comes back to kill | |
+| Spear man | walks its floor and throws itself like a spear when Sammy is level with it | |
+| Shadow | dashes along its floor; drops an item when destroyed | hits, item |
+| Dog | patrols, charges when Sammy is on its floor (10 a bite); hitting it costs 500 points | speed |
+| Somersaulter | flips along its floor | flips each way |
+| Launcher | fires balls that home in; every hit knocks off one of its blocks | blocks right, blocks left |
+| Mine | explodes when touched or hit | 1 = small (halves health) |
+| Pad creature | rises from its pad and homes in on Sammy, bouncing off floors | top speed |
+| Lancer | thrusts its lance to the left; sinks away after its hits | hits |
+| Snake | slithers along and trips Sammy up | colour |
+| Knight | patrols, looks round, throws axes (boomerangs after it is hit) | |
+| Bomber | flies over and drops bombs that explode on floors | |
+| Red demon | appears near Sammy and throws homing fire | hits, fire speed |
+| Nest flyers | little flyers come out of a nest | range, nest picture |
+| Electric beam | a beam between two posts switches on and off; deadly; it knocks down bats | beam length, posts |
+| Crusher | from the first Quagmire: hangs under a floor and hums, then drives down to the floor below and back up; deadly to touch, rocks pass through it | hums before striking |
+
+Health is 131 and Sammy has 3 lives to spare, as in Sammy (the game ends when he loses one with none left); each
+enemy does its own damage as in Sammy (the red bird 2 every second frame, spikes and beams kill outright). At 0 health
+he dies as soon as he is standing: he falls apart, a life is lost, and he appears at the start again with 10 rocks
+(gas is kept). Falling off the bottom drains his health 7 a tick until he dies. The enemies carry on throughout.
+Points as in Sammy, shown on the status bar; extra lives at 10,000 and 20,000 points.
+Items, as in Sammy, are picked up with **Q**: stand still over one (it has to be right under his middle) and he
+bends down for it. Items that enemies drop do what they do in Sammy (health, rocks, a life, points, fuel...).
+
+The boost item has no Sammy picture, so it uses Sammy's potion bottle for now.
+
+**Sloping floors (Quagmire 3):** Sammy's floors are all flat, and on flat floors everything is exactly as in Sammy.
+On a floor with a real slope anywhere in it, a cannonball bounces off the floor itself at the angle it hits it
+(losing a little each bounce, rolling on downhill when it's too slow to bounce), and a spear man walks the whole
+floor end to end, up and down the slope, with his feet on it. Enemies can be placed standing on a slope.
+
+## The red twin (Quagmire 3's own enemy)
+
+A second robot, Sammy in red, picked from the enemy palette (the red robot) and placed standing on a floor. It has no settings. It is
+not in Sammy, so the "As in Sammy?" panel lists it. It runs on Sammy's own movement, with your keys mirrored:
+left and right are swapped, while up, down, jumping, throwing and the aim are the same (it faces the other way,
+so its rocks go the mirrored way). Differences from Sammy:
+
+- it rolls exactly as fast as Sammy, but stands up from a duck all at once (in one tick; Sammy takes 6), which
+  is the clue to beating it;
+- its rocks fly a quarter faster and kill you in one hit;
+- the two robots can't pass through each other, and touching it costs 2 health a tick;
+- your rocks only stun it for 1.5 seconds; if it falls off the level it beams back in where it was placed;
+- only an electric beam (zapper) gets rid of it, and it can't be zapped while beaming in. When you lose a life
+  it beams back in at its start, even if it was zapped, so the puzzle has to be solved in one life.
+
+It does what your **Q** does, where he stands: he picks up an item (it's used up on him: a poison potion or the
+deadly bottle kills him, anything else simply does nothing and is gone) and presses a code lock button (if you
+both press at once, yours counts). His rocks hit enemies as yours do, the points going to you, and set off mines.
+He can't use teleporters, the exit or signs, and the other enemies ignore him.
+
+## The blue hunter (Quagmire 3's own enemy)
+
+A second robot, Sammy in blue (the blue robot in the enemy palette), placed standing on a floor. It isn't in Sammy,
+so the "As in Sammy?" panel lists it. It runs on Sammy's own body and movement, driven by a brain that hunts you:
+
+- **Coming in:** it doesn't beam in. Sammy's dying plays backwards (it pulls itself together), then it waits about
+  3 seconds before it starts. This happens at the level's start, after you lose a life, and after it falls off.
+- **Hunting:** it always knows where you are and takes the quickest way it can manage: rolling, rolling off edges,
+  running jumps, ladders and lifts (walking or jumping on and off, waiting for the lift). Every move it can make
+  is worked out when the level starts by trying it with Sammy's real movement, so it never tries a jump that
+  can't work. **It never uses teleporters**: teleporting is how you get away. With no way to you, it stands and
+  shrugs until one opens (a lift coming back, say).
+- **Throwing:** when a rock from where it stands would hit you, it stops, aims and throws. One hit kills you.
+  Its rocks hit other enemies as yours do (the points go to you), and kill the red twin in one hit; it shoots
+  the red twin when that is in its way.
+- **Touching it** kills you at once, with a zap; it flashes yellow.
+- **Stopping it:** your rocks and the red twin's stun it for 1.5 seconds. Mines kill it (it walks straight into
+  them). Zappers: it ducks a high beam and jumps a low one when the emitter lights up, so a zapper gets it only
+  if it's stunned under the beam, or too slow. Killed, it's gone until you lose a life.
+- While you're invincible, neither its rocks nor touching it can hurt you.
+- **Settings** (9 / 0 and - / = with it selected): **hesitation** (tenths of a second it pauses before each throw,
+  and before it reacts to a zapper's warning; 0, the default, is a perfect hunter) and **aim wobble** (0-10: how
+  far off its aim can be; 0, the default, is dead on). In tests against a robot rolling to and fro, a perfect
+  hunter hits with about 80% of its rocks, at wobble 10 about 30%.
+- Not in this version: the rotor, and hanging from bars.
+
+## Rising acid (Quagmire 3's own)
+
+A level can have rising acid: in the editor, **Acid: off/on** in the level panel turns it on. Two dashed green lines
+show where it starts (its surface when the level begins, with the pool drawn below) and where it stops; drag them
+up and down. With the acid selected, **9 / 0** sets how many seconds it waits before rising and **- / =** how fast it
+rises (pixels a second; Shift for 5 at a time). Delete turns it off.
+
+In play it's bubbling green with a rippling top. Touching it kills Sammy at once, even while he's invincible, and it
+kills the red twin and the blue hunter too (not the white twin). When Sammy loses a life it drops back to where it
+started and waits again. Sammy doesn't have it, so the "As in Sammy?" panel lists it. In the level file:
+
+```
+acid 470 100 3 8        (where its surface starts, where it stops, seconds before it rises, pixels a second)
+```
+
+## The white twin (Quagmire 3's own enemy)
+
+A pale, faintly flickering Sammy (the white robot in the enemy palette), placed standing on a floor. He isn't in
+Sammy, so the "As in Sammy?" panel lists him. He is a question gate:
+
+- He stands where he's placed, always turned towards you, and bars the way: you can't roll or jump through him,
+  or shove him along, but touching him is harmless. Rocks pass straight through him, and nothing else hurts him (zappers, mines,
+  the blue hunter). The other robots pass through him.
+- **Talking to him:** stand next to him, facing him, and press **Q** (as you would at a sign, but Sammy keeps facing him). The game pauses and
+  his question comes up in a sign's box, with 2 to 4 answers. Up / down (or the mouse) picks one, Enter, Space or
+  Q (or a click) answers. On the Switch: the d-pad picks, A answers. Once he's asked, you must answer.
+- **Right answer:** he dies on the spot (Sammy's falling apart) and is gone for the rest of that go at the level:
+  he doesn't come back when you lose a life, only when the level starts again (a new game, or coming back to it).
+- **Wrong answer:** he raises his arm and shoots you from point blank, one hit kills (your keys do nothing until
+  the shot lands). He's still there when you beam back in, to ask again. While you're invincible the shot does
+  nothing.
+- **In the editor:** placing him opens his question for typing: the question, then answer 1, 2, 3 and 4 (Enter
+  goes on to the next; an empty answer after the second ends it). With him selected, **R** types them again and
+  **9 / 0** picks which answer is right (shown ticked in the panel). Several in a level each ask their own.
+
+## Items
+
+The **Items** tool (U) places Sammy's own items, picked from pictures in the panel (or - / =; - / = also changes a
+selected item). They sit on a floor; Sammy ducks over one to pick it up. As in Sammy, the good potions all look alike
+and so do the bad ones, so the player can't tell which is which:
+
+- good potions: health +60, full health, an extra life, 5000 points
+- bad potions: health -45, deadly (health 0), score halved, score to 0
+- ammo +5, ammo +3 (20 rocks at most), fuel can (450 gas), invincibility
+
+Sammy has room for 12 items in a level. They are checked against the original side by side.
+
+An enemy that walks a set distance (the red bird's walk length, the somersaulter's flips each way: Sammy's enemies
+don't know where floors end, his levels set these to fit) gets the length of its floor when it is placed or moved, and
+can't be set longer. The yellow line under a selected enemy shows how far it goes (red: past the end of its floor).
+Opening an older level shortens any walk that went past a floor's end, and puts down items that floated just above
+a floor. Enemies and items moved with the mouse land on the floor under them, and a floor moved carries what stands
+on it.
+
+## Play-test controls (Sammy's own Mac defaults)
+
+| Key / mouse | Does |
+| --- | --- |
+| A / D | roll left / right (arrow keys also work) |
+| Space | jump |
+| S | duck; climb down a ladder (standing at its top, or on it) |
+| W | climb up a ladder (standing in front of it, or on it); up with the rotor |
+| Q | use a teleporter, read a sign, press a lock button, pick up an item; jumping: arm up to catch a bar; otherwise rotor on/off (needs gas) |
+| Pointer height | aim, as in Sammy: 17 steps, level in the middle of the screen, higher aims up |
+| Click | throw a rock (while standing with his arm up) |
+| R / Esc | restart / back to editing |
+
+As in Sammy, standing still with rocks he raises his arm and it follows the pointer; any move key first lowers the
+arm (one tick), so tap-jumping from a standstill needs the key held a moment, just like the original.
+Rocks work exactly as in Sammy (checked against the original): Sammy carries 10 (the blue dots), each throw uses
+one, and up to 5 can be in the air. The rock starts by his hand (where depends on the aim) and moves every tick,
+across and up or down by Sammy's table for the aim, falling 1 pixel faster every 5 moves (rounded). So a level throw
+arcs down like a cannonball, and a throw straight up slows and falls back - and a rock coming back down on Sammy
+kills him, as in the original. Rocks fly through floors and vanish off the screen.
+
+A game controller also works: stick or D-pad to move, A/B jump, X/Y rotor, right stick up/down aims and left/right sets shot power, shoulder buttons fire.
+The Switch's layout is under Nintendo Switch below.
+
+## Movement
+
+Sammy's own code is translated from the original game, in the original's order each tick (mouse button, keys let go,
+keys held, the death check, Sammy's state machine, the enemies, the rotor, rocks, the aim): his box, his pictures and
+how each picture moves the box, 30 ticks a second (2 Mac ticks), and all his states that Quagmire 3 levels can reach
+(appearing, standing, setting off, rolling, stopping, turning, jumping, falling, landing, ducking, aiming, throwing,
+picking up, ladders, lifts, walls, bars, trapdoors, signs, the code lock, teleporters, the rotor, the shrug, dying). The status bar's own limits are kept too (health
+0-131 and gas 0-655, checked each tick after the keys, and extra lives counted there). The enemies use the Mac's own
+random numbers, as in the original.
+
+It has been checked tick by tick against the original game in two ways:
+
+1. Recordings of the original (scripted runs and random-key runs on many levels: 243 recordings, about 186,000
+   ticks), comparing Sammy's box, picture, state, facing, rotor, jumps, falls, every rock, lift, wall, bar, trapdoor
+   and lock, and every enemy.
+2. Side by side, with nothing put right along the way: a Quagmire 3 level file is built inside the original game by
+   the original's own level-building routines, then both games play it with the same keys and are compared every
+   tick: Sammy (box, picture, state, aim, health, gas, rocks, score, lives), every enemy (every field of its record),
+   the lifts, walls, items, the lock and even the random-number generator. This covers what the recordings couldn't:
+   enemies hitting Sammy, losing a life, teleporters that start the level over, signs, the hidden warp. It has been
+   run on all 99 of Sammy's levels (rebuilt as Quagmire 3 files) and the sample levels Sammy can have, with random keys:
+   about 1,570 runs and a million ticks in all. Every difference it found has been fixed; the last full pass (212 runs,
+   139,000 ticks) matched the original exactly, sounds included. (One known leftover: after the original's own bug of
+   pressing down at a ladder while beaming away, the start teleporter's beam sound repeats in the original.)
+
+Fixed along the way: a rock breaking up still counts for the wizard (it keeps dodging it); a teleporter that starts
+the level over leaves each enemy's picture as it was and empties the slot of one killed for good (as the original
+does), and keeps a buffered jump; a level with seven enemies numbers them 1 to 7 (a wizard in the first slot always
+turns round, as in Sammy); the hidden once-a-game warp (three rocks thrown straight up or down, in the air at once,
+at different places); a buffered jump while hanging from a bar makes him stop rolling along it, as in Sammy; the down
+key at a ladder while beaming away changes which teleporter he uses, as in Sammy; the key or click that closes a
+sign's message isn't seen by the game until it is let go; and the sounds that were missing (rolling, hurt, the
+teleporter beam, game over, picking things up).
+
+The editor's panel says, under **As in Sammy?**, whether everything in the level exists in Sammy. If not, it lists
+what doesn't (sloping floors, boost items, more than 8 floors, 5 teleporters, 5 lifts, 8 walls, 6 bars, 5 signs,
+7 enemies or 12 items, an item or enemy not standing on a floor, jump grace switched on, and so on). Only a
+level with nothing listed can be guaranteed to play exactly as it would in Sammy.
+
+Jump grace (a jump still counting a few frames after rolling off an edge) is a Quagmire 3 extra and is **off** by
+default, so jumps are exactly Sammy's; `jump_grace` in the movement settings file turns it on (older settings files
+are updated to 0).
+
+Floors are platforms as in Sammy: he lands on them from above, passes up through them, and stops at an end and
+drops off it.
+
+Quagmire 3 adds, on top:
+- Sloping and curved floors: his wheel follows the surface, at Sammy's own speed (4 px a tick). A rise steeper than
+  he can climb stops him. (The original has only flat floors: the editor lists a slope under "As in Sammy?".)
+- Fuel can: +450 gas (tank 655). **Q** starts the rotor (hold it a moment), **W** climbs, **S** sinks, A/D fly
+  across; it folds when the gas runs out.
+- Jump grace (off unless switched on in the settings file): a jump pressed up to 3 frames after going over an edge
+  still counts.
+- (Teleporters: see "Finishing a level" above.)
+
+**Momentum is off.** Movement is the original's everywhere: he never speeds up or slows down. The momentum system
+from the Physics Lab is still there, switched off: `momentum 1` in `Documents/Quagmire 3/physics.txt` turns it back
+on (then downhill builds speed up to 4x, uphill is slower, a fast roll flies off a floor's end, a jump at speed goes
+further, landing on a downhill turns the fall into speed, and the **Boost item** tool (B) appears: top speed for
+6 s). The three Physics Lab samples that need it are kept in `levels/momentum/` and are no longer installed.
+
+## Editor keys
+
+| Key | Does |
+| --- | --- |
+| V F S O D I W A J Q C U T N E | tools: select, floor, start, exit, ladder, lift, wall, bar, trapdoor, sign, code lock, fuel, teleporters, enemies, erase (B: boost, with momentum on) |
+| P / Shift P | play from Sammy's start / from the mouse pointer |
+| Esc | stop playing, or cancel what you are doing |
+| Enter, double-click, right-click | finish the floor being drawn |
+| M | smooth the selected floor into a curve |
+| Arrows (Shift) | nudge the selection 1 px (10 px) |
+| Delete | remove the selection |
+| G | snap to a 10 px grid on/off |
+| L | show the last test's path on/off |
+| Cmd Z / Shift Cmd Z | undo / redo |
+| Cmd S, Cmd N | save, new level |
+| [ and ] | previous / next level |
+| R | rename the level |
+| K / Shift K | next / previous background (1-10 Sammy's, 11-67 Quagmire 3's own) |
+| N | enemies (picture palette) |
+| X | turn the selected enemy round |
+| 9 / 0, - / = | the selected thing's settings (enemy, lift, wall, bar, sign, lock: the panel says which) |
+| X | turn an enemy round; lift across / up and down; wall pillar / rail; floor solid or not; what the lock opens |
+| Z | the selected lift: wide / narrow |
+| Y | platform style (Sammy's 5 tile sets) |
+
+Drawing floors: click for corners, drag for curves (or click a few corners and press M).
+Double-click a floor with the select tool to add a bend point, then drag it.
+
+## Signs and buttons
+
+A sign's words can name buttons as `[rotor]`, `[action]` and `[up]`: they are shown as this machine's (on the Mac Q,
+Q and W; on the Switch L3, X and Up, since the Switch gives the rotor its own button). Write "|" for a new line.
+
+## Level files
+
+Levels are saved in `Documents/Quagmire 3/Levels`, one text file per level, sorted by the number at the start of the
+file name. The first time the app runs it copies the sample levels there. The format is plain text:
+
+```
+quagmire3-level 1
+name The Drop
+background 1
+start 52 90
+floor 30,100 90,100 100,100.9 ...
+exit 595 262                     (the exit teleporter: where Sammy stands under its dome)
+floor 540,262 620,262
+item boost 140 318
+item fuel 200 398
+pad 1 170 410                    (a teleporter pair: Q under one takes Sammy to the other)
+pad 1 470 410
+ladder 550 100 350               (left edge x, the floor it hangs from, the floor it reaches; 18 px wide)
+tiles 2                          (platform style 1-5; a floor line can end with: solid, trap=X for a trapdoor at X)
+wall 545 260 370 pillar          (x, top, bottom, pillar or rail)
+bar 225 445 245                  (left, right, height)
+sign 70 370 2 Hello!|Second line (x, the floor it is over, colour 1-3, the message)
+lock 150 370 2 2 1,2 wall 1      (x, floor, code length, kinds, button colours, what it opens: lift N, wall N or none)
+lift 130 370 across narrow 1 100 360   (top-left at the start, across or updown, narrow or wide, speed, its limits:
+                                        across, it turns when its left edge reaches the first or its right the second;
+                                        up and down, when its top reaches the first or its bottom the second)
+enemy 3 500 323 left 1 45        (Sammy's type number, top-left of its box, facing, its two settings)
+enemy 32 300 256 left 2 0 q:Who goes there?|A friend|A foe   (a white twin: then q: his question|answers;
+                                        the first setting is the right answer's number)
+```
+
+The level area is Sammy's 640 x 480 screen.
+
+## Building
+
+- Mac app: GitHub Actions workflow **Build Quagmire 3 for Mac** (`.github/workflows/quagmire3-mac.yml`), run by hand.
+  It builds, runs the self-test, makes `Quagmire 3.app` with SDL2 inside, and uploads `Quagmire 3.dmg` as the
+  artifact **Quagmire3-Mac**.
+- By hand on a Mac or Linux machine with SDL2: `make`, then `./quagmire3`. `make test` runs the self-test.
+
+## Self-test
+
+`quagmire3 --selftest <levels folder>` plays the sample levels with scripted buttons and checks:
+the rolling hop (56 px long, 19 px high, as recorded in the original), The Drop's 6-frame jump window and the hard
+version's 2-frame window, the boost gap, speed on hills, the teleporter maze (including its trap teleporter), using the exit, the rotor, rocks (three throws compared step by step with the original), the 10-rock limit, ducking, the red bird (walk, damage, stun), spikes, losing a life, and a long play-test of every enemy type.
+
+## Nintendo Switch
+
+`switch/` builds `Quagmire3.nro` (homebrew) from the same game code. On GitHub, the workflow "Build Quagmire 3 for
+Switch" (`.github/workflows/switch.yml`, a copy is `switch/github-workflow-switch.yml`) builds it: Actions -> Build
+Quagmire 3 for Switch -> Run workflow, then download the `Quagmire3-Switch` artifact and copy `switch/Quagmire3/` to
+the SD card's `switch` folder. Start it from the Homebrew Menu.
+
+On the Switch ("Quagmire 3 NX") it works like the Sammy port: the same buttons, + to pause, - for the same light-grey
+menu (Resume, Level Select, Sound, Picture Smooth/Sharp, Scanlines Off/Light/Strong, Controls, Restart Level; "version"
+in its corner), screen changes through black, a Game Over card, and 1920x1080 docked / 1280x720 handheld. Levels are
+shown 16:9 with their background continued at the sides, as the Sammy port does.
+
+**Start-up.** As the first Quagmire does (CODE 2 $1DCC), it opens on its "CelluSoft Presents" card on black with its
+trumpet fanfare (PICT 183 and snd 425, built in as `src/intro_art.inc` by `tools/make_intro.py`): 50 ticks fading in,
+200 held, 50 fading out; any button skips ahead to the fade.
+
+**The game.** It then shows the title screen ("Sammy Awakes"). **+** (or A) starts a new game: the game's own 100
+levels (the `campaign` folder, numbered 001-100, inside the .nro) in order, keeping lives and score from level to level.
+As in the Quagmire and Sammy ports, every 5th level (1, 6, 11 ... 96) is a checkpoint: the furthest level reached is
+kept in `sdmc:/switch/Quagmire3/progress.txt` (a plain number), and **- > Level Select** on the title screen starts
+a new game at any checkpoint reached ("Level 1 (new game)", "Level 6" ...; it opens on the furthest one). Game Over
+goes back to the title screen; after level 100 comes THE END, with the score. In a game, - has Resume, Sound, Picture,
+Scanlines, Controls, Restart Level and Return to Title.
+
+**My Levels** (- on the title screen) is the old list of levels (with a picture of the chosen one): Up/Down choose,
+A plays, B back to the title. The sample levels are copied to `sdmc:/switch/Quagmire3/Levels` the first time; copy
+level files (`.q3l`) made on the Mac into that folder to try them on the Switch without a new build. Editing stays on
+the Mac. Settings are kept in `sdmc:/switch/Quagmire3/switch-settings.txt`.
+
+Controls (as the Sammy port): d-pad or left stick move (down = duck), Up or Y climb ladders (and up with the rotor), A or B
+jump, X Sammy's "Q" for everything but the rotor (teleporters, signs, lock buttons, picking up, catching bars),
+L3 (press the left stick) the rotor on its own (out / away), right stick up/down aim (stays where you leave it), ZR / R /
+ZL / L throw (hold to keep throwing, as in Sammy), right stick left/right shot power, + pause, - menu.
+Shot power works as in the Quagmire and Sammy ports: the right stick pushed the way Sammy faces makes a rock go up
+to 35% faster (further), pushed away up to 35% slower (shorter), from 0.3 to 0.8 of the way over; it counts at the
+moment the rock leaves his hand and springs back when let go. With the stick left alone, rocks fly exactly as in
+Sammy. (A controller on the Mac does the same.) Not carried over: Pixel-smooth, which would need every frame copied
+back from the graphics chip.
+(`Q3_SWITCHUI=1` shows all of this on a computer, for testing.)
+
+## Files
+
+- `src/sammy.cpp` Sammy's movement, translated from the original, plus the Quagmire 3 additions
+- `src/world.*` levels, the level file format, items, pads, rocks
+- `src/app.cpp` the editor, play-test, files and controls
+- `src/gfx.*` drawing (lines, shapes, text); `src/font_atlas.inc` is Liberation Sans (SIL Open Font License)
+- `src/selftest.cpp` the self-test
+- `src/sound.cpp` Sammy's sounds (two voices, as in Sammy), and the first Quagmire's fanfare (`src/intro_art.inc`)
+- `src/original.cpp` a level as calls to Sammy's own level-building routines (used for the side-by-side checks), and
+  the list of things in a level that Sammy can't have (the editor's "As in Sammy?")
+- `levels/` sample levels; `tools/make_samples.py` writes them
+- `mac/` app icon, Info.plist and the script that makes the app

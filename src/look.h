@@ -46,7 +46,8 @@ struct Look {
     int foeSheet(int type) const;
     void piece(int sheet, const QR& src, const QR& dst, Uint8 alpha = 255);
     void enemyIcon(int type, float x, float y, float w, float h);   // palette picture, in window points (render target: window)
-    void hud(const Sammy* s);                   // the status bar (s may be null in the editor)
+    void hud(const Sammy* s);
+    static SDL_Color levelBoxColour(int background);   // the level box's outer line: Sammy's per-set colour (CODE 4 $2D9C)                   // the status bar (s may be null in the editor)
     static float floorTop(const Level& L, float x, float y, float reach);   // floor surface under (x, y), or y
 private:
     void blit(int sheet, int sx, int sy, int w, int h, float dx, float dy, bool flip = false, Uint8 alpha = 255);

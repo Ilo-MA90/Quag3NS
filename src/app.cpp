@@ -6,6 +6,7 @@
 #include "original.h"
 #include "sound.h"
 #include "world.h"
+#include <cstring>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -59,6 +60,7 @@ static fs::path bundledLevels() {
 }
 
 #include "title_art.inc"
+#include "intro_art.inc"
 
 // ---------------- the app ----------------
 enum Tool { T_SELECT, T_FLOOR, T_START, T_GOAL, T_LADDER, T_LIFT, T_WALL, T_BAR, T_TRAP, T_SIGN, T_LOCK, T_BOOST, T_FUEL, T_PAD, T_ENEMY, T_ERASE, T_COUNT };
@@ -91,8 +93,8 @@ struct App {
     bool renaming = false; std::string nameEdit; int signEdit = -1;   // signEdit: the sign whose message is being typed
     int quizEdit = -1, quizStep = 0; std::vector<std::string> quizDraft;   // a white twin's question being typed: which one, which part
     // play
-    bool playing = false; Sammy sam; Input held; bool jumpQ = false, rotorQ = false, fireQ = false; int deadT = 0, playFrames = 0;
-    float padAim = kAimLevel; bool padAiming = false; float padStickY = 0; bool trigHeld = false;   // controller aim (right stick), stays where it is left
+    bool playing = false; Sammy sam; Input held; bool jumpQ = false, rotorQ = false, fireQ = false, hatQ = false; int deadT = 0, playFrames = 0;
+    float padAim = kAimLevel; bool padAiming = false; float padStickY = 0, padStickX = 0; bool trigHeld = false;   // controller aim (right stick), stays where it is left
     SDL_Cursor* crossCursor = nullptr; SDL_Cursor* arrowCursor = nullptr;
     std::vector<Vec2> lastTrail; std::string lastResult;
     SDL_GameController* pad = nullptr;
@@ -315,7 +317,7 @@ struct App {
         autosave(); loadParams(); L.build();
         Vec2 at = L.start;
         if (fromMouse && inField(mx, my)) at = toWorld(mx, my);
-        sam = newSammy(L, at); playing = true; deadT = 0; playFrames = 0; held = Input(); jumpQ = rotorQ = fireQ = false; padAiming = false; signKey = 0; signClick = false; signPad = 255; quizSel = 0; quizRows.clear();
+        sam = newSammy(L, at); playing = true; deadT = 0; playFrames = 0; held = Input(); jumpQ = rotorQ = fireQ = hatQ = false; padHatHeld = false; padAiming = false; signKey = 0; signClick = false; signPad = 255; quizSel = 0; quizRows.clear();
         if (switchUI) { padAiming = true; padAim = (float)sam.aim; nxLogical = 0; }   // (no pointer: the right stick aims, from Sammy's own start)
         if (crossCursor) SDL_SetCursor(crossCursor);
     }
@@ -328,7 +330,7 @@ struct App {
         else snprintf(b, sizeof b, "Stopped after %.2f s", playFrames / 60.0);
         lastResult = b;
     }
-    bool padJumpHeld = false, padRotorHeld = false, padFireHeld = false; int wonT = 0;
+    bool padJumpHeld = false, padRotorHeld = false, padFireHeld = false, padHatHeld = false; int wonT = 0;
     SDL_Keycode signKey = 0; bool signClick = false; Uint8 signPad = 255;                   // the key / click that closed a sign's message, until let go
     // (Quagmire 3) a white twin's question: the answer picked so far, and where the answers are drawn (for the mouse)
     int quizSel = 0; std::vector<SDL_FRect> quizRows;
@@ -340,8 +342,13 @@ struct App {
         sam.signNow = -1; quizSel = 0; quizRows.clear();
     }
     void stepPlay() {
-        Input in = held; in.jumpPressed = jumpQ; in.rotorPressed = rotorQ; in.firePressed = fireQ; jumpQ = rotorQ = fireQ = false;
+        Input in = held; in.jumpPressed = jumpQ; in.rotorPressed = rotorQ; in.firePressed = fireQ; in.hatPressed = hatQ; jumpQ = rotorQ = fireQ = hatQ = false;
+        in.hatHeld = padHatHeld; in.qNoRotor = switchUI;            // (the Switch: the rotor is on L3 alone)
         in.aim = aimNow();
+        {   // shot power (as in the Quagmire ports): the right stick across, towards the way Sammy faces = up to 35% further,
+            // away = up to 35% shorter; it counts at the moment the rock leaves his hand, and springs back to normal
+            float ax = std::fabs(padStickX);
+            in.power = ax > 0.3f ? (padStickX > 0 ? 1.f : -1.f) * (sam.face == 1 ? 1.f : -1.f) * std::min(1.f, (ax - 0.3f) / 0.5f) : 0.f; }
         {   // what is held down right now (Sammy polls his keys every tick)
             const Uint8* ks = SDL_GetKeyboardState(nullptr);
             in.jumpHeld = held.jumpHeld || (ks[SDL_SCANCODE_SPACE] && signKey != SDLK_SPACE) || padJumpHeld;
@@ -820,6 +827,7 @@ struct App {
         case SDL_CONTROLLER_BUTTON_DPAD_UP: held.up = down; break;
         case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_B: if (down) jumpQ = true; padJumpHeld = down; break;
         case SDL_CONTROLLER_BUTTON_X: case SDL_CONTROLLER_BUTTON_Y: if (down) rotorQ = true; padRotorHeld = down; break;
+        case SDL_CONTROLLER_BUTTON_LEFTSTICK: if (down) hatQ = true; padHatHeld = down; break;   // the rotor's own button
         case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: if (down) fireQ = true; padFireHeld = down; break;
         case SDL_CONTROLLER_BUTTON_DPAD_DOWN: held.down = down; break;
         case SDL_CONTROLLER_BUTTON_START: if (down) stopPlay(); break;
@@ -838,7 +846,8 @@ struct App {
     static constexpr const char* kBuild = "v0.0.1";
     // the game (as the Quagmire and Sammy ports): a title screen, + starts a new game, the levels in order; every 5th
     // level is a checkpoint, kept in progress.txt (the furthest level reached), and Level Select starts at any one reached
-    int nxMode = 0;                                                 // not playing: 0 the title screen, 1 My Levels (the SD card's), 2 the end
+    int nxMode = 3;                                                 // not playing: 0 the title screen, 1 My Levels (the SD card's), 2 the end, 3 the start-up card
+    int introT = 0; SDL_Texture* logoTex = nullptr;                 // (the first Quagmire's CelluSoft card and its fanfare)
     bool campaign = false; int bestLevel = 1, myCur = 0, lvlSel = 0, endT = 0;
     std::vector<fs::path> campFiles, myFiles;
     SDL_Texture* titleTex = nullptr;
@@ -848,6 +857,9 @@ struct App {
     std::vector<int> nxCheckpoints() const { std::vector<int> v; for (int l = 1; l <= (int)campFiles.size(); l += 5) if (l <= bestLevel) v.push_back(l); if (v.empty()) v.push_back(1); return v; }
     void nxReached(int lvl) { if (campaign && lvl > bestLevel) { bestLevel = lvl; nxSaveProgress(); } }
     void nxMakeTitle() {
+        if (logoTex) { SDL_DestroyTexture(logoTex); logoTex = nullptr; }
+        { SDL_RWops* rw = SDL_RWFromConstMem(kLogoBmp, (int)sizeof kLogoBmp); SDL_Surface* s = rw ? SDL_LoadBMP_RW(rw, 1) : nullptr;
+          if (s) { logoTex = SDL_CreateTextureFromSurface(ren, s); SDL_FreeSurface(s); if (logoTex) SDL_SetTextureScaleMode(logoTex, SDL_ScaleModeNearest); } }
         if (titleTex) { SDL_DestroyTexture(titleTex); titleTex = nullptr; }
         SDL_RWops* rw = SDL_RWFromConstMem(kTitleBmp, (int)sizeof kTitleBmp);
         SDL_Surface* s = rw ? SDL_LoadBMP_RW(rw, 1) : nullptr;
@@ -856,6 +868,7 @@ struct App {
     void nxLeaveCampaign() { if (campaign) { campaign = false; files = myFiles; openLevel(myCur); } }
     void nxStartCampaign(int lvl) {                                 // a new game at level lvl (1, or a checkpoint)
         if (campFiles.empty()) return;
+        Sound::stopIntro();
         if (playing) stopPlay();
         if (!campaign) { myFiles = files; myCur = cur; }
         campaign = true; files = campFiles; openLevel(lvl - 1); nxMode = 0; page = 0;
@@ -916,6 +929,10 @@ struct App {
             }
             return;
         }
+        if (!playing && nxMode == 3) {                              // the start-up card: a button skips to its fade out
+            if (down && (b == NB_PLUS || b == NB_A || b == NB_B || b == NB_MINUS) && introT < kIntroIn + kIntroHold) introT = kIntroIn + kIntroHold;
+            return;
+        }
         if (!playing && nxMode == 0) {                              // the title screen: + (or A) starts a new game
             if (!down) return;
             if (b == NB_PLUS || b == NB_A) nxStartCampaign(1);
@@ -949,16 +966,18 @@ struct App {
         Uint32 now = 0;
         if (H_(NB_DL) | H_(NB_SL)) now |= 1;
         if (H_(NB_DR) | H_(NB_SR)) now |= 2;
-        if (H_(NB_DU) | H_(NB_SU) | H_(NB_Y)) now |= 4;              // Up or Y: climb ladders, use teleporters
+        if (H_(NB_DU) | H_(NB_SU) | H_(NB_Y)) now |= 4;              // Up or Y: climb ladders (and up with the rotor)
         if (H_(NB_DD) | H_(NB_SD)) now |= 8;                         // down: duck
         if (H_(NB_A) | H_(NB_B)) now |= 16;                          // A or B: jump
         if (H_(NB_X)) now |= 32;                                      // X: Sammy's "Q" (rotor, read, press, arm)
         if (H_(NB_L) | H_(NB_R) | H_(NB_ZL) | H_(NB_ZR)) now |= 64;  // L, R, ZL, ZR: throw
         if (sam.signNow >= 0 && H_(NB_PLUS)) now |= 128;             // (+ also goes on from a sign's message)
-        static const Uint8 code[8] = {SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
-                                      SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, SDL_CONTROLLER_BUTTON_GUIDE};
+        if (H_(NB_LSTICK)) now |= 256;                               // L3 (press the left stick): the rotor, and only the rotor
+        static const Uint8 code[9] = {SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
+                                      SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, SDL_CONTROLLER_BUTTON_GUIDE,
+                                      SDL_CONTROLLER_BUTTON_LEFTSTICK};
         Uint32 ch = now ^ nxLogical; nxLogical = now;
-        for (int i = 0; i < 8; i++) if (ch & (1u << i)) padButton(code[i], (now >> i) & 1);
+        for (int i = 0; i < 9; i++) if (ch & (1u << i)) padButton(code[i], (now >> i) & 1);
     }
     void switchPoll() {                                             // the Joy-Cons, read every frame
         if (!joy) return;
@@ -970,6 +989,7 @@ struct App {
         if (ly < -0.6f) now |= 1u << NB_SU;
         if (ly > 0.6f) now |= 1u << NB_SD;
         float ry = SDL_JoystickGetAxis(joy, 3) / 32767.f; padStickY = (std::fabs(ry) < 0.2f || paused || menuOpen) ? 0 : ry;
+        { float rx = SDL_JoystickGetAxis(joy, 2) / 32767.f; padStickX = (paused || menuOpen) ? 0 : rx; }
         Uint32 ch = now ^ padHeld;
         for (int b = 0; b < 20; b++) if (ch & (1u << b)) { bool d = (now >> b) & 1; padHeld = d ? (padHeld | (1u << b)) : (padHeld & ~(1u << b)); switchButton(b, d); }
         nxAfterButtons();
@@ -1034,8 +1054,9 @@ struct App {
         const float k = u();
         g.rect(0, 0, W, H, rgb(0x000000, 150));
         std::vector<std::string> items; std::vector<std::pair<std::string, std::string>> ctl;
-        if (page == 2) ctl = {{"D-pad / left stick", "move, down = duck"}, {"Up or Y", "climb ladders, use teleporters"}, {"A or B", "jump"},
-                              {"X", "rotor, read signs, press buttons"}, {"Right stick up/down", "aim (stays where you leave it)"},
+        if (page == 2) ctl = {{"D-pad / left stick", "move, down = duck"}, {"Up or Y", "climb ladders; fly up with the rotor"}, {"A or B", "jump"},
+                              {"X", "teleporters, signs, buttons, pick up, bars"}, {"L3 (press left stick)", "rotor (helicopter hat) out / away"}, {"Right stick up/down", "aim (stays where you leave it)"},
+                              {"Right stick left/right", "shot power (the way you face = further)"},
                               {"ZR / R / ZL / L", "throw (hold to keep throwing)"}, {"+", "pause"}, {"-", "this menu"}};
         else if (page == 1) { for (int l : nxCheckpoints()) { char b[40]; snprintf(b, sizeof b, l == 1 ? "Level 1  (new game)" : "Level %d", l); items.push_back(b); } }
         else for (int id : nxItems()) items.push_back(id == 0 ? "Resume" : id == 1 ? "Level List" : id == 7 ? "Level Select" : id == 8 ? "My Levels" : id == 9 ? "Return to Title"
@@ -1094,6 +1115,19 @@ struct App {
         const char* hint = "-  menu";
         float hw = g.textWidth(hint, 13 * k); g.text(hint, W - hw - 18 * k, H - 26 * k, 13 * k, rgb(0xB0B0B0));
     }
+    // The first Quagmire's start-up (CODE 2 $1DCC): on black, the "CelluSoft Presents" card, in the middle at its own
+    // size (the 640 x 480 screen's scale), fading in over 50 ticks as the fanfare starts, held 200 ticks (or until a
+    // button), fading out over 50; then the title screen.
+    static constexpr int kIntroIn = 50, kIntroHold = 200, kIntroOut = 50;
+    void drawNxIntro() {
+        if (introT == 0) Sound::playIntro();
+        introT++;
+        g.clear(rgb(0x000000));
+        int a = introT < kIntroIn ? introT * 255 / kIntroIn : introT < kIntroIn + kIntroHold ? 255 : std::max(0, (kIntroIn + kIntroHold + kIntroOut - introT) * 255 / kIntroOut);
+        if (logoTex) { float sc = std::min(W / 640.0f, H / 480.0f), w = kLogoW * sc, h = kLogoH * sc;
+            SDL_FRect d{(W - w) / 2, (H - h) / 2, w, h}; SDL_SetTextureAlphaMod(logoTex, (Uint8)a); SDL_RenderCopyF(ren, logoTex, nullptr, &d); }
+        if (introT >= kIntroIn + kIntroHold + kIntroOut + 8) { nxMode = 0; fadeA = 255; }
+    }
     void drawNxEnd() {                                              // after the last level
         const float k = u(); endT++;
         g.clear(rgb(0x000000));
@@ -1141,12 +1175,11 @@ struct App {
             drawField();                                            // (into Sammy's 640 x 480 picture)
             nxPresentLevel();
             drawSign();
-            if (playFrames < 180 && !paused && !menuOpen) { float k = u(); std::string nm = campaign ? "Level " + std::to_string(cur + 1) + "   " + L.name : L.name;
-                g.text(nm, fx + 10 * k, 8 * k, 16 * k, rgb(0xffffff, (Uint8)std::min(255, (180 - playFrames) * 2)), true); }
             if (goT > 0) drawNxGameOver();
             else if (paused) drawNxPaused();
         } else if (nxMode == 0) drawNxTitle();
         else if (nxMode == 2) drawNxEnd();
+        else if (nxMode == 3) drawNxIntro();
         else drawMenu();
         if (menuOpen) drawNxMenu();
         if (fadeA > 0) g.rect(0, 0, W, H, rgb(0x000000, (Uint8)fadeA));
@@ -1154,6 +1187,21 @@ struct App {
 
     // ---------- drawing ----------
     // The level is drawn at Sammy's own 640 x 480 with his art (look.cpp), then scaled up; editor marks go on top.
+    // Sammy's level box (CODE 2 $3E5A), drawn into the scenery when a level starts: "Level N  name" in Chicago 12, black,
+    // baseline at (9, 17), in a white box from (4, 4) to 13 px past the text's width, 17 high, lined in black, with an
+    // outer line in the set's colour. (Chicago isn't ours to ship, so the nearest of our fonts stands in for it.)
+    void drawLevelBox() {
+        int n = std::min(100, cur + 1);
+        std::string txt = "Level " + std::to_string(n) + "  " + L.name;
+        const float size = 12; float w = g.textWidth(txt, size, true);
+        int right = (int)std::ceil(w) + 13;
+        SDL_Color oc = Look::levelBoxColour(L.background);
+        g.frame(3, 3, right - 3 + 1, 21 - 3 + 1, Col{oc.r, oc.g, oc.b, 255});
+        g.rect(4, 4, right - 4, 21 - 4, rgb(0xffffff));
+        g.frame(4, 4, right - 4, 21 - 4, rgb(0x000000));
+        g.text(txt, 9, 17 - kAtlasAscentPx(size), size, rgb(0x000000), true);
+    }
+    static float kAtlasAscentPx(float size) { return 29.0f / 32.0f * size; }
     void drawField() {
         SDL_FRect fr{fx, fy, kLevelW * fs_, kLevelH * fs_};
         look.begin();
@@ -1171,6 +1219,7 @@ struct App {
         for (auto& b : L.bars) look.bar(b);
         for (auto& sg : L.signs) look.sign(sg);
         look.lockButtons(L.lock, playing ? &sam : nullptr);
+        if (playing) drawLevelBox();                                // (part of the scenery, as in Sammy: sprites go over it)
         if (playing) { for (auto& d : sam.lifts) if (d.on) look.lift(d.r, d.wide, L.tiles); }
         else for (size_t i = 0; i < L.lifts.size(); i++) look.lift(liftBox(L.lifts[i]), L.lifts[i].wide, L.tiles, (Uint8)((int)i == L.lock.liftT && L.lock.on ? 110 : 255));
         look.startDome(L); look.exitDome(L);
@@ -1501,6 +1550,12 @@ struct App {
         }
         if (help && !playing) drawHelp();
     }
+    // a sign's words, with [rotor], [action] and [up] put in as this machine's buttons (the Switch has its own layout)
+    std::string signWords(std::string t) const {
+        const char* sub[][3] = {{"[rotor]", "L3 (press the left stick)", "Q"}, {"[action]", "X", "Q"}, {"[up]", "Up", "W"}};
+        for (auto& r : sub) for (size_t p; (p = t.find(r[0])) != std::string::npos;) t.replace(p, std::strlen(r[0]), switchUI ? r[1] : r[2]);
+        return t;
+    }
     void drawSign() {
         if (quizUp()) {                                                     // a white twin's question, in a sign's box (the game waits)
             std::vector<std::string> parts = quizParts(L.enemies[sam.signNow - kQuizBase]);
@@ -1522,7 +1577,7 @@ struct App {
             return;
         }
         if (playing && sam.signNow >= 0 && sam.signNow < (int)L.signs.size()) {   // a sign's message (the game waits)
-            std::string tx = L.signs[sam.signNow].text; for (auto& c : tx) if (c == '|') c = '\n';
+            std::string tx = signWords(L.signs[sam.signNow].text); for (auto& c : tx) if (c == '|') c = '\n';
             float w = std::min(460.0f, kLevelW * fs_ - 40), x0 = fx + (kLevelW * fs_ - w) / 2, y0 = fy + kLevelH * fs_ * 0.28f;
             std::vector<std::string> lines; { std::string cur; for (char c : tx) { if (c == '\n') { lines.push_back(cur); cur.clear(); } else cur += c; } lines.push_back(cur); }
             float h = 64; for (auto& ln : lines) h += 20 * std::max(1.0f, std::ceil(g.textWidth(ln, 15) / (w - 32)));
@@ -1702,6 +1757,7 @@ struct App {
                     if (playing && e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) { held.left = e.caxis.value < -16000; held.right = e.caxis.value > 16000; }
                     if (playing && e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) { held.up = e.caxis.value < -20000; held.down = e.caxis.value > 20000; }
                     if (playing && e.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY) padStickY = e.caxis.value / 32767.0f;
+                    if (playing && e.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX) padStickX = e.caxis.value / 32767.0f;
                     if (playing && e.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT && e.caxis.value > 16000 && !trigHeld) { fireQ = true; } if (e.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) trigHeld = e.caxis.value > 16000;
                     break;
                 default: break;

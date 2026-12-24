@@ -18,14 +18,17 @@ sign 96 262 1 Hello!
 enemy 1 334 254 right 1 20
 )Q3L"},
   {"002", R"Q3L(quagmire3-level 1
-name Instinct
-background 58
+name Stock Up
+background 48
 tiles 5
-start 60 380
-exit 580 400
-floor 20,400 330,400
-floor 380,400 620,400
-enemy 1 371 390 right 1 30
+start 60 360
+exit 590 360
+floor 20,360 620,360
+item ammo5 170 357
+item points 260 353
+enemy 1 380 350 left 1 20
+item health 470 353
+sign 110 360 1 Rocks, points, health: roll over them to pick them up.
 )Q3L"},
   {"003", R"Q3L(quagmire3-level 1
 name Mind the Gaps
@@ -354,22 +357,14 @@ enemy 7 577 126 right 1 1
 enemy 7 387 236 right 1 1
 )Q3L"},
   {"023", R"Q3L(quagmire3-level 1
-name Nest Egg
+name Instinct
 background 58
-start 60 370
-exit 590 110
-floor 20,370 260,370
-floor 300,370 620,370
-floor 20,230 560,230
-floor 480,110 620,110
-ladder 520 230 370
-ladder 500 110 230
-enemy 6 560 361 left 30 2
-enemy 6 60 221 right 30 1
-item ammo5 200 367
-item points 400 363
-item fullhealth 300 223
-item life 600 103
+tiles 5
+start 60 380
+exit 580 400
+floor 20,400 330,400
+floor 380,400 620,400
+enemy 1 371 390 right 1 30
 )Q3L"},
   {"024", R"Q3L(quagmire3-level 1
 name Under Prescher
@@ -418,7 +413,7 @@ floor 20,230 110,230
 item fuel 150 375.5
 item fuel 190 375.5
 item points 70 223
-sign 95 380 1 Q unfolds the rotor. Up flies.
+sign 95 380 1 Your rotor! [rotor] brings it out and puts it away. Hold [up] to fly. It runs on gas.
 )Q3L"},
   {"027", R"Q3L(quagmire3-level 1
 name Drink Me
@@ -504,7 +499,7 @@ lift 482 200 updown wide -1 100 206
 item ammo5 100 197
 item fullhealth 440 193
 enemy 3 420 353 left 1 8
-sign 140 200 1 Q under the bar to hang
+sign 140 200 1 [action] under the bar to hang
 )Q3L"},
   {"032", R"Q3L(quagmire3-level 1
 name Open The Hanger

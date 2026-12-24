@@ -125,6 +125,9 @@ int ladderBotY(const Level& L, const Ladder& d);
 struct Input {
     bool left = false, right = false, up = false, down = false, jumpPressed = false, rotorPressed = false;
     bool firePressed = false; int aim = 9;
+    float power = 0;
+    bool hatHeld = false, hatPressed = false;   // (Quagmire 3, the Switch's L3) the rotor's own button: unfold / fold, nothing else
+    bool qNoRotor = false;                     // (the Switch) Q (X) does everything but the rotor, which has its own button             // (Quagmire 3, the Switch's right stick across) -1..1: a rock thrown now goes up to 35% slower..faster
     bool jumpHeld = false, fireHeld = false, rotorHeld = false;   // held down now (Sammy polls the keys every tick)   // aim band 1..17 as in Sammy: 9 = level, 1 = straight up, 17 = straight down
 };
 constexpr int kAimBands = 17, kAimLevel = 9, kMaxShots = 5;   // Sammy: 5 rocks in the air at once
@@ -181,8 +184,9 @@ struct Sammy {
     bool dieFlag = false, lifeLost = false, pickNow = false, kJump = false, kJumpPrev = false, fireOK = true; int pickItem = -1;
     std::vector<QR> pickable;              // items he could pick up (the level's, then dropped ones), set by the world each tick   // -$180F: he must die when next standing; a life was lost this tick; item being picked up
     int jumpJt = 1, plat = -1, jt = 0, lastDy = 0, edgeT = 99, aim = 9, prevAimGroup = 0;
+    float shotPower = 0;                 // (Quagmire 3) Input::power, as it is this tick
     float mult = 1, fracX = 0;             // Quagmire 3's speed (a multiple of Sammy's 4 px a tick)
-    bool kUp = false, kLeft = false, kRight = false, kDown = false, qJump = false, qFire = false, qRotor = false;
+    bool kUp = false, kLeft = false, kRight = false, kDown = false, qJump = false, qFire = false, qRotor = false, qHat = false;
     bool stackJunk = false;                // the roll's buffered jump call leaves part of an address where the bar edge check answers
     Shot thrown{};                         // the rock as it left his hand (before anything moves him later in the tick)
     bool runfold = false, throwNow = false; int rsub = 0, rst = 0;   // rotor unfolding / folding, blade picture
