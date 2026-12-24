@@ -1,1 +1,24 @@
-
+name: Build Quagmire 3 for Switch
+on: workflow_dispatch   # runs when you press the "Run workflow" button
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Switch SDL2
+        run: |
+          if [ -f /opt/devkitpro/portlibs/switch/lib/libSDL2.a ]; then echo "SDL2 already in the container"; exit 0; fi
+          for i in 1 2 3; do
+            dkp-pacman -Sy --noconfirm --needed switch-dev switch-sdl2 && exit 0
+            echo "Download refused (try $i of 3) - waiting 20 s"; sleep 20
+          done
+          exit 1
+      - name: Build .nro
+        run: cd switch && make
+      - name: Collect files for the SD card
+        run: mkdir -p sd/switch/Quagmire3 && cp switch/Quagmire3.nro sd/switch/Quagmire3/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quagmire3-Switch
+          path: sd
