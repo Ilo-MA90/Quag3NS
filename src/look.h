@@ -1,0 +1,53 @@
+// Quagmire 3 - drawing the game with Sammy's own art, at Sammy's own 640 x 480 resolution.
+// The picture is drawn into a 640 x 480 texture and then scaled up with sharp pixels.
+#pragma once
+#include <SDL.h>
+#include "world.h"
+
+struct Look {
+    enum Sheet { ROBOT, ITEMS, MISC, PAD, HUD };          // the first five sheets; the rest are found by name
+    SDL_Renderer* r = nullptr;
+    static constexpr int kTexMax = 128;                  // Sammy's sheets, then Quagmire 3's backgrounds
+    SDL_Texture* tex[kTexMax] = {};
+    SDL_Texture* blueTex[kTexMax] = {};                  // (Quagmire 3) Sammy's sheets recoloured blue, for the blue hunter
+    SDL_Texture* whiteTex[kTexMax] = {};                 // (Quagmire 3) and pale white, for the white twin
+    bool blueOn = false; bool whiteOn = false;           // (the copies are swapped in while it's drawn)
+    int tw[kTexMax] = {}, th[kTexMax] = {};
+    static const char* backgroundName(int n);                // "" for Sammy's own (1-10)
+    int sheet(const char* name) const;                     // index of a sheet by name, or -1
+    SDL_Texture* screen = nullptr;              // the 640 x 480 picture
+    bool init(SDL_Renderer* ren);
+    void begin();                               // draw into the 640 x 480 picture
+    void end();                                 // back to the window
+    void background(int n);
+    void floor(const Floor& f);                                   // the editor's plain band (any slope)
+    void floorTiles(const Floor& f, int tiles, const std::vector<std::pair<float, bool>>* traps = nullptr, Uint8 a = 255);   // Sammy's tiles
+    void wall(const Wall& w, int tiles, Uint8 a = 255);
+    void bar(const Bar& b, Uint8 a = 255);
+    void sign(const Sign& g, Uint8 a = 255);
+    void lockButtons(const Lock& k, const Sammy* s, Uint8 a = 255);
+    void arm(const Sammy& s);
+    void ladder(const Ladder& d);
+    void lift(const QR& at, bool wide, int tiles = 2, Uint8 alpha = 255);   // a lift's bar (Sammy's platform tile set)
+    void startDome(const Level& L);
+    void exitDome(const Level& L);
+    void pad(const Level& L, const Pad& p);
+    void item(const Item& it, Uint8 alpha = 255);
+    bool itemPicture(int sammyNo, int& sheetNo, QR& src) const;      // Sammy's picture for his item 1-13
+    void itemIcon(int type, float x, float y, float w, float h);     // palette picture (render target: window)
+    void tint(int mode);                                 // (Quagmire 3) 0 as drawn, 1 red (red twin), 2 blue (blue hunter), 3 yellow (its flash), 4 white (white twin)
+    void sammy(const Sammy& s, Uint8 alpha = 255);
+    void sammyStanding(float x, float y, Uint8 alpha);
+    void rocks(const Sammy& s);
+    void enemy(const Enemy& e, const std::vector<Plat>& plats, Uint8 alpha = 255);   // as placed (editor): its first tick
+    void foeBack(const Foe& f, Uint8 alpha = 255);          // what it leaves in the background
+    void foe(const Foe& f, Uint8 alpha = 255);              // while playing
+    void drops(const Sammy& s);                             // items dropped by enemies
+    int foeSheet(int type) const;
+    void piece(int sheet, const QR& src, const QR& dst, Uint8 alpha = 255);
+    void enemyIcon(int type, float x, float y, float w, float h);   // palette picture, in window points (render target: window)
+    void hud(const Sammy* s);                   // the status bar (s may be null in the editor)
+    static float floorTop(const Level& L, float x, float y, float reach);   // floor surface under (x, y), or y
+private:
+    void blit(int sheet, int sx, int sy, int w, int h, float dx, float dy, bool flip = false, Uint8 alpha = 255);
+};

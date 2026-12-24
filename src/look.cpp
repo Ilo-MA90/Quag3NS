@@ -1,0 +1,399 @@
+// Sammy's art and where each piece goes, as measured in the original game (see tools/make_sammy_art.py).
+#include "look.h"
+#include <algorithm>
+#include <cstdio>
+#include <cmath>
+#include <vector>
+#include "sammy_art.inc"
+#include "q3_backgrounds.inc"
+#include "quagmire_art.inc"
+#include <cstring>
+
+int Look::sheet(const char* name) const {
+    for (int i = 0; i < kArtSheetCount && i < kTexMax; i++) if (!std::strcmp(kArtSheets[i].name, name)) return i;
+    for (int i = 0; i < kQuagArtCount; i++) if (!std::strcmp(kQuagArtSheets[i].name, name)) return kArtSheetCount + kQ3BackgroundCount + i;   // the first Quagmire's
+    int n; if (std::sscanf(name, "bg%d", &n) == 1 && n > 10 && n - 11 < kQ3BackgroundCount && kArtSheetCount + n - 11 < kTexMax) return kArtSheetCount + n - 11;   // Quagmire 3's backgrounds
+    return -1;
+}
+static_assert(kArtSheetCount + kQ3BackgroundCount + kQuagArtCount <= Look::kTexMax, "more pictures than Look can hold: raise kTexMax");
+const char* Look::backgroundName(int n) { return n > 10 && n - 11 < kQ3BackgroundCount ? kQ3Backgrounds[n - 11].name : ""; }
+
+bool Look::init(SDL_Renderer* ren) {
+    r = ren;
+    for (int i = 0; i < kQ3BackgroundCount && kArtSheetCount + i < kTexMax; i++) {      // Quagmire 3's backgrounds (bg11 on)
+        const Q3Background& b = kQ3Backgrounds[i]; int k = kArtSheetCount + i;
+        tex[k] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, b.w, b.h);
+        if (!tex[k]) return false;
+        SDL_UpdateTexture(tex[k], nullptr, b.rgb, b.w * 3);
+        SDL_SetTextureScaleMode(tex[k], SDL_ScaleModeNearest);
+        tw[k] = b.w; th[k] = b.h;
+    }
+    for (int j = 0; j < kArtSheetCount + kQuagArtCount; j++) {     // Sammy's sheets, then the first Quagmire's (after the backgrounds)
+        const bool q = j >= kArtSheetCount; const int i = q ? kArtSheetCount + kQ3BackgroundCount + (j - kArtSheetCount) : j;
+        const ArtSheet& a = q ? kQuagArtSheets[j - kArtSheetCount] : kArtSheets[j];
+        std::vector<Uint8> px((size_t)a.w * a.h * 4);
+        size_t o = 0;
+        for (unsigned k = 0; k + 4 < a.len && o < px.size(); k += 5)
+            for (int n = 0; n < a.rle[k] && o < px.size(); n++) { px[o] = a.rle[k + 1]; px[o + 1] = a.rle[k + 2]; px[o + 2] = a.rle[k + 3]; px[o + 3] = a.rle[k + 4]; o += 4; }
+        tex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h);
+        if (!tex[i]) return false;
+        SDL_UpdateTexture(tex[i], nullptr, px.data(), a.w * 4);
+        SDL_SetTextureBlendMode(tex[i], SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(tex[i], SDL_ScaleModeNearest);
+        tw[i] = a.w; th[i] = a.h;
+        {   // a pale copy for the white twin: each colour's brightness, lifted towards white (the darkest lines stay grey)
+            std::vector<Uint8> wp = px;
+            for (size_t k = 0; k + 3 < wp.size(); k += 4) {
+                int lum = (wp[k] * 30 + wp[k + 1] * 59 + wp[k + 2] * 11) / 100, v = 120 + lum * 135 / 255;
+                wp[k] = (Uint8)std::min(255, v - 6); wp[k + 1] = (Uint8)std::min(255, v - 2); wp[k + 2] = (Uint8)std::min(255, v + 6);
+            }
+            whiteTex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h);
+            if (whiteTex[i]) {
+                SDL_UpdateTexture(whiteTex[i], nullptr, wp.data(), a.w * 4);
+                SDL_SetTextureBlendMode(whiteTex[i], SDL_BLENDMODE_BLEND);
+                SDL_SetTextureScaleMode(whiteTex[i], SDL_ScaleModeNearest);
+            }
+        }
+        // a blue copy for the blue hunter: each colour's brightness, in blue (black stays black). (Tinting can't do
+        // it: Sammy is yellow, and yellow has no blue in it to keep)
+        for (size_t k = 0; k + 3 < px.size(); k += 4) {
+            int lum = (px[k] * 30 + px[k + 1] * 59 + px[k + 2] * 11) / 100;
+            px[k] = (Uint8)(lum * 30 / 100); px[k + 1] = (Uint8)(lum * 55 / 100); px[k + 2] = (Uint8)std::min(255, lum * 115 / 100);
+        }
+        blueTex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h);
+        if (blueTex[i]) {
+            SDL_UpdateTexture(blueTex[i], nullptr, px.data(), a.w * 4);
+            SDL_SetTextureBlendMode(blueTex[i], SDL_BLENDMODE_BLEND);
+            SDL_SetTextureScaleMode(blueTex[i], SDL_ScaleModeNearest);
+        }
+    }
+    screen = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, kLevelW, kLevelH);
+    if (!screen) return false;
+    SDL_SetTextureScaleMode(screen, SDL_ScaleModeNearest);
+    return true;
+}
+
+void Look::begin() { SDL_SetRenderTarget(r, screen); SDL_RenderSetScale(r, 1, 1); SDL_RenderSetClipRect(r, nullptr); }
+void Look::end() { SDL_SetRenderTarget(r, nullptr); }
+
+void Look::blit(int sheet, int sx, int sy, int w, int h, float dx, float dy, bool flip, Uint8 alpha) {
+    if (!tex[sheet]) return;
+    SDL_Rect src{sx, sy, w, h};
+    SDL_Rect dst{(int)std::lround(dx), (int)std::lround(dy), w, h};
+    SDL_SetTextureAlphaMod(tex[sheet], alpha);
+    SDL_RenderCopyEx(r, tex[sheet], &src, &dst, 0, nullptr, flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+    SDL_SetTextureAlphaMod(tex[sheet], 255);
+}
+
+void Look::background(int n) {
+    char nm[8]; snprintf(nm, sizeof nm, "bg%d", std::max(1, std::min(kBackgroundCount, n)));
+    int i = sheet(nm);
+    if (i < 0 || !tex[i]) return;
+    for (int y = 0; y < kLevelH; y += th[i]) for (int x = 0; x < kLevelW; x += tw[i]) { SDL_Rect d{x, y, tw[i], th[i]}; SDL_RenderCopy(r, tex[i], nullptr, &d); }
+}
+
+// Sammy's thin platform: six rows of pixels - black, white, black, two of colour, black - under the walking surface.
+// Quagmire 3 floors can slope and curve, so the band follows the floor pixel by pixel.
+void Look::floor(const Floor& f) {
+    static const SDL_Color red{221, 0, 0, 255};
+    const SDL_Color c = red;
+    const SDL_Color rows[6] = {{0, 0, 0, 255}, {255, 255, 255, 255}, {0, 0, 0, 255}, c, c, {0, 0, 0, 255}};
+    for (int row = 0; row < 6; row++) {
+        SDL_SetRenderDrawColor(r, rows[row].r, rows[row].g, rows[row].b, 255);
+        for (auto& sg : f.segs) {
+            bool flat = std::fabs(sg.tx) >= std::fabs(sg.ty);
+            float nx = sg.ty, ny = -sg.tx;                     // the side Sammy stands on; the band goes the other way
+            int ox = flat ? 0 : (nx > 0 ? -row : row), oy = flat ? (ny < 0 ? row : -row) : 0;
+            SDL_RenderDrawLine(r, (int)std::floor(sg.x1) + ox, (int)std::floor(sg.y1) + oy, (int)std::floor(sg.x2) + ox, (int)std::floor(sg.y2) + oy);
+        }
+    }
+}
+
+// A ladder as Sammy draws it: 18 px wide, two rails (black, white, black) and grey rungs repeating every 4 rows,
+// counted up from its bottom floor; each 4th row is a black line right across. The floors are drawn over its ends.
+void Look::ladder(const Ladder& d) {
+    int x = (int)std::lround(d.x), t = (int)std::lround(d.yTop), b = (int)std::lround(d.yBot);
+    if (b <= t) return;
+    auto fill = [&](int r8, int g8, int b8, int l, int tt, int w, int h) { SDL_SetRenderDrawColor(r, r8, g8, b8, 255); SDL_Rect q{l, tt, w, h}; SDL_RenderFillRect(r, &q); };
+    for (int y = t; y < b; y++) {
+        int k = (((y - b) % 4) + 4) % 4;
+        if (k == 3) fill(0, 0, 0, x, y, 18, 1);
+        else { int c = k == 0 ? 0x44 : k == 1 ? 0x77 : 0xaa; fill(c, c, c, x + 4, y, 10, 1); }
+    }
+    fill(0, 0, 0, x + 1, t, 1, b - t); fill(255, 255, 255, x + 2, t, 1, b - t); fill(0, 0, 0, x + 3, t, 1, b - t);
+    fill(0, 0, 0, x + 14, t, 1, b - t); fill(255, 255, 255, x + 15, t, 1, b - t); fill(0, 0, 0, x + 16, t, 1, b - t);
+}
+
+static int tilesSheet(const Look& k, int n) { char nm[8]; snprintf(nm, sizeof nm, "tiles%d", std::max(1, std::min(5, n))); return k.sheet(nm); }
+
+// A lift: Sammy copies it from the level's platform tile set (CODE 3 $1960): a 31 x 6 bar, or the 62 x 6 wide one.
+void Look::lift(const QR& at, bool wide, int tiles, Uint8 a) {
+    int s = tilesSheet(*this, tiles); if (s < 0) return;
+    piece(s, wide ? mkRect(0, 33, 62, 39) : mkRect(19, 24, 50, 30), at, a);
+}
+
+// A floor in Sammy's tiles (CODE 2 $476C): 8 px deep under its top; a 29 px left end, 29 px middle pieces repeated (the
+// last one cut short), a 29 px right end. Rocks pass through floors of the first column of tiles; the second column is
+// the solid kind. Quagmire 3 floors can slope, so each column of the pattern goes under the floor where it is; on a flat
+// floor that is exactly Sammy's picture. Open trapdoors leave a 30 px gap (from 6 px left of the hole).
+void Look::floorTiles(const Floor& f, int tiles, const std::vector<std::pair<float, bool>>* traps, Uint8 a) {
+    int sh = tilesSheet(*this, tiles); if (sh < 0 || !tex[sh] || f.pts.size() < 2) return;
+    float fl = f.pts[0].x, fr = fl; for (auto& p : f.pts) { fl = std::min(fl, p.x); fr = std::max(fr, p.x); }
+    int l = (int)std::lround(fl), rr = (int)std::lround(fr), W = rr - l, sx0 = f.style == 0 ? 29 : 0;
+    SDL_SetTextureAlphaMod(tex[sh], a);
+    for (int c = 0; c < W; c++) {
+        int x = l + c; float y;
+        if (!floorYAt(f, x + 0.5f, y) && !floorYAt(f, (float)x, y)) continue;
+        bool hole = false;
+        if (traps) for (auto& t : *traps) if (t.second && x >= (int)std::lround(t.first) - 6 && x < (int)std::lround(t.first) + 24) hole = true;
+        if (hole) continue;
+        int sx, sy;
+        if (c >= W - 29) { sx = sx0 + (c - (W - 29)); sy = 8; } else if (c < 29) { sx = sx0 + c; sy = 0; } else { sx = sx0 + (c - 29) % 29; sy = 16; }
+        SDL_Rect s{sx, sy, 1, 8}, d{x, (int)std::floor(y), 1, 8};
+        SDL_RenderCopy(r, tex[sh], &s, &d);
+    }
+    SDL_SetTextureAlphaMod(tex[sh], 255);
+}
+
+// A wall (CODE 2 $4A88): 8 px wide, from the platform tile set: a 29 px top, 29 px middle pieces, a 29 px bottom.
+// A pillar uses the first set of pieces, a rail the second.
+void Look::wall(const Wall& w, int tiles, Uint8 a) {
+    int sh = tilesSheet(*this, tiles); if (sh < 0) return;
+    int x = (int)std::lround(w.x), t = (int)std::lround(w.top), b = (int)std::lround(w.bot), s0 = w.style ? 58 : 82;
+    if (b <= t) return;
+    piece(sh, mkRect(s0, 0, s0 + 8, 29), mkRect(x, t, x + 8, t + 29), a);
+    piece(sh, mkRect(s0 + 16, 0, s0 + 24, 29), mkRect(x, b - 29, x + 8, b), a);
+    int n = (b - 29 - (t + 29)) / 29;
+    for (int k = 1; k <= n; k++) piece(sh, mkRect(s0 + 8, 0, s0 + 16, 29), mkRect(x, t + 29 * k, x + 8, t + 29 + 29 * k), a);
+    int rest = (b - 29) - (t + 29 + 29 * std::max(0, n));
+    if (n >= 0 && rest > 0) piece(sh, mkRect(s0 + 8, 0, s0 + 16, rest), mkRect(x, b - 29 - rest, x + 8, b - 29), a);
+}
+
+// A bar (CODE 2 $4D6E): three lines - black, red, black - with the top of Sammy's arm picture shrunk onto each end.
+void Look::bar(const Bar& b, Uint8 a) {
+    int l = (int)std::lround(b.l), rr = (int)std::lround(b.r), y = (int)std::lround(b.y);
+    const SDL_Color c[3] = {{0, 0, 0, 255}, {221, 8, 6, 255}, {0, 0, 0, 255}};
+    for (int k = 0; k < 3; k++) { SDL_SetRenderDrawColor(r, c[k].r, c[k].g, c[k].b, a); SDL_RenderDrawLine(r, l, y + k, rr, y + k); }
+    int s = sheet("arm");
+    piece(s, mkRect(0, 0, 5, 6), mkRect(l, y, l + 3, y + 3), a);
+    piece(s, mkRect(0, 0, 5, 6), mkRect(rr - 2, y, rr + 1, y + 3), a);
+}
+
+// A sign (Sammy's info terminal, CODE 2 $437E): a little 8 x 9 terminal, blue, red or green, 44 px above its floor
+void Look::sign(const Sign& g, Uint8 a) {
+    int t = std::max(1, std::min(3, g.type)), x = (int)std::lround(g.x), y = (int)std::lround(g.y);
+    piece(MISC, mkRect(28 + 9 * (t - 1), 55, 36 + 9 * (t - 1), 64), mkRect(x, y - 44, x + 8, y - 35), a);
+}
+
+// The code lock's buttons (CODE 2 $4228): 11 x 12, 14 px apart, 64 px above the floor; each in its colour, grey while
+// pressed, all red-barred after a wrong code
+void Look::lockButtons(const Lock& k, const Sammy* s, Uint8 a) {
+    int sh = sheet("lock"); if (sh < 0 || !k.on) return;
+    for (size_t i = 0; i < k.colours.size() && i < 5; i++) {
+        int c = std::max(1, std::min(5, k.colours[i]));
+        if (s && i < s->lockLook.size()) { int lk = s->lockLook[i]; if (lk == 1) c = 5; else if (lk == 3) c = 6; }
+        QR b = lockButton(k, (int)i);
+        piece(sh, mkRect(0, (c - 1) * 13, 11, (c - 1) * 13 + 12), b, a);
+    }
+}
+
+// Sammy's arm, up to catch a bar (CODE 3 $1366): the arm picture, up to 11 px of it, above his head on the side he faces
+void Look::arm(const Sammy& s) {
+    if (!s.armUp || s.st == 30 || s.r.l > 480) return;
+    int len = s.armT >= 20 ? s.armT - 20 : s.armT; len = std::min(11, len); if (len <= 0) return;
+    int dl, dr; sammyNarrowing(s, dl, dr); int nl = s.r.l + dl, nr = s.r.r + dr, nt = s.r.t;
+    QR d = s.face == 0 ? mkRect(nl + 3, nt - len, nl + 9, nt) : mkRect(nr - 9, nt - len, nr - 3, nt);
+    if (s.st == 40 || s.st == 41) { int k = s.face == 0 ? 1 : -1; d.l += k; d.r += k; }
+    piece(sheet("arm"), mkRect(0, 0, 5, len), d);
+}
+
+float Look::floorTop(const Level& L, float x, float y, float reach) {
+    float best = 1e9f;
+    for (auto& F : L.floors) for (auto& s : F.segs) {
+        float x1 = std::min(s.x1, s.x2), x2 = std::max(s.x1, s.x2);
+        if (x < x1 || x > x2 || std::fabs(s.tx) < 0.2f) continue;
+        float yy = s.y1 + (x - s.x1) / s.tx * s.ty;
+        if (yy >= y - 6 && yy - y <= reach && yy < best) best = yy;
+    }
+    return best < 1e8f ? best : y;
+}
+
+// Teleporter domes hang 52 px above the floor, as Sammy's do (the robot appears below the start dome).
+void Look::startDome(const Level& L) {
+    QR b = teleporterBox(L, L.start); blit(MISC, 30, 0, 27, 18, b.l, b.t);
+}
+void Look::exitDome(const Level& L) {
+    if (!L.hasExit()) return;
+    QR b = teleporterBox(L, L.exit); blit(MISC, 0, 46, 27, 18, b.l, b.t);
+}
+void Look::pad(const Level& L, const Pad& p) { QR b = teleporterBox(L, p.p); blit(MISC, 0, 46, 27, 18, b.l, b.t); }
+
+// Sammy's item pictures (as he draws dropped and placed items): good potions all look alike, bad ones too
+bool Look::itemPicture(int n, int& sh, QR& src) const {
+    sh = sheet("tiles1");
+    switch (n) {
+    case 1: case 6: case 7: case 8: src = mkRect(107, 0, 112, 14); return true;
+    case 2: case 9: case 10: case 11: src = mkRect(113, 0, 118, 14); return true;
+    case 3: src = mkRect(107, 14, 117, 20); return true;
+    case 4: src = mkRect(107, 21, 117, 26); return true;
+    case 5: src = mkRect(107, 26, 117, 29); return true;
+    case 12: sh = ITEMS; src = mkRect(0, 64, 11, 73); return true;
+    case 13: sh = MISC; src = mkRect(38, 32, 45, 45); return true;
+    }
+    return false;
+}
+void Look::item(const Item& it, Uint8 a) {
+    int n = sammyItemNo(it.type); if (!n) n = 13;                   // (the boost: Sammy's potion bottle, for now)
+    int sh; QR src; if (!itemPicture(n, sh, src)) return;
+    QR b = itemBox(it); piece(sh, src, mkRect(b.l, b.b - (src.b - src.t), b.l + (src.r - src.l), b.b), a);
+}
+void Look::itemIcon(int type, float x, float y, float w, float h) {
+    int n = sammyItemNo(type); if (!n) n = 13;
+    int sh; QR src; if (!itemPicture(n, sh, src) || sh < 0) return;
+    float sw = (float)(src.r - src.l), shh = (float)(src.b - src.t), k = std::floor(std::min(3.0f, std::min(w / sw, h / shh)));
+    if (k < 1) k = 1;
+    SDL_Rect s{src.l, src.t, (int)sw, (int)shh}; SDL_FRect d{x + (w - sw * k) / 2, y + (h - shh * k) / 2, sw * k, shh * k};
+    SDL_RenderCopyF(r, tex[sh], &s, &d);
+}
+
+// Sammy's robot frames on sheet 137 (facing right; the game mirrors them for left), as the original draws them.
+struct Frame { short x, y, w, h; };
+static const Frame F_STAND{187, 49, 17, 44}, F_FRONT{78, 49, 12, 44}, F_JUMP{114, 4, 12, 43};
+static const Frame F_ROLL[3] = {{96, 4, 17, 44}, {78, 4, 17, 44}, {60, 4, 17, 44}};
+static const Frame F_START[2] = {{35, 4, 11, 44}, {47, 4, 12, 44}};
+static const Frame F_TURN[3] = {{0, 4, 11, 44}, {12, 4, 10, 44}, {23, 4, 11, 44}};
+static const Frame F_DUCK[6] = {{99, 94, 12, 42}, {111, 94, 12, 39}, {123, 94, 12, 35}, {135, 94, 12, 30}, {147, 94, 12, 26}, {159, 94, 12, 23}};
+static const Frame F_THROW[3] = {{205, 49, 17, 44}, {223, 49, 17, 44}, {241, 49, 17, 44}};
+// rotor blades (sheet 186), spinning, with their x offset from the robot's left edge
+struct Blade { Frame f; short dx; };
+static const Blade B_SPIN[9] = {{{0, 32, 15, 7}, -2}, {{0, 24, 21, 7}, -5}, {{0, 16, 25, 7}, -7}, {{0, 8, 29, 7}, -9}, {{0, 0, 33, 7}, -11},
+                                {{0, 40, 29, 7}, -9}, {{4, 48, 25, 7}, -7}, {{8, 56, 21, 7}, -5}, {{14, 64, 15, 7}, -2}};
+
+void Look::sammyStanding(float x, float y, Uint8 a) { blit(ROBOT, F_STAND.x, F_STAND.y, F_STAND.w, F_STAND.h, x - F_STAND.w / 2.0f, y - F_STAND.h, false, a); }
+
+void Look::tint(int mode) {                                         // every sheet: the robot, its arm and rotor, the rocks
+    static const Uint8 c[5][3] = {{255, 255, 255}, {255, 50, 40}, {255, 255, 255}, {255, 240, 40}, {255, 255, 255}};
+    int m = mode < 0 || mode > 4 ? 0 : mode;
+    if (whiteOn && m != 4) { for (int i = 0; i < kTexMax; i++) if (whiteTex[i]) std::swap(tex[i], whiteTex[i]); whiteOn = false; }
+    if ((m == 2) != blueOn) {                                           // blue: Sammy's sheets' blue copies, swapped in
+        for (int i = 0; i < kTexMax; i++) if (blueTex[i]) std::swap(tex[i], blueTex[i]);
+        blueOn = m == 2;
+    }
+    if (m == 4 && !whiteOn) { for (int i = 0; i < kTexMax; i++) if (whiteTex[i]) std::swap(tex[i], whiteTex[i]); whiteOn = true; }   // white: the pale copies
+    for (int i = 0; i < kTexMax; i++) if (tex[i]) SDL_SetTextureColorMod(tex[i], c[m][0], c[m][1], c[m][2]);
+}
+void Look::sammy(const Sammy& s, Uint8 a) {
+    if (s.dead) return;
+    if (s.hurtT > 0 && (s.t / 3) % 2) a = (Uint8)(a / 2);         // being hurt: flickers
+    // Sammy's picture drawn into his box (stretched if they differ, as CopyMask does)
+    // (the original draws left-facing pictures from a mirrored copy of the whole sheet, so it is the same picture flipped)
+    QR fr = s.fr;
+    int sw = fr.r - fr.l, sh = fr.b - fr.t, dw = s.r.r - s.r.l, dh = s.r.b - s.r.t;
+    if (sw > 0 && sh > 0 && dw > 0 && dh > 0 && tex[ROBOT]) {
+        SDL_Rect src{fr.l, fr.t, sw, sh}, dst{s.r.l, s.r.t, dw, dh};
+        SDL_SetTextureAlphaMod(tex[ROBOT], a);
+        SDL_RenderCopyEx(r, tex[ROBOT], &src, &dst, 0, nullptr, s.face ? SDL_FLIP_NONE : SDL_FLIP_HORIZONTAL);
+        SDL_SetTextureAlphaMod(tex[ROBOT], 255);
+    }
+    // the rotor (CODE 3 $1136): blades centred over his (narrowed) box, 6 px above his head; the mast as it rises
+    int dl, dr; sammyNarrowing(s, dl, dr);
+    int nl = s.r.l + dl, nr = s.r.r + dr, nt = s.r.t;
+    if (s.rotor) {
+        // the picture drawn is the one before the blade counter moved on: indexed by the counter's new value 20..29
+        static const short B[10][5] = {{14, 64, 29, 71, 15}, {16, 32, 25, 39, 9}, {0, 32, 15, 39, 15}, {0, 24, 21, 31, 21}, {0, 16, 25, 23, 25},
+                                       {0, 8, 29, 15, 29}, {0, 0, 33, 7, 33}, {0, 40, 29, 47, 29}, {4, 48, 29, 55, 25}, {8, 56, 29, 63, 21}};
+        int k = std::max(0, std::min(9, s.rsub - 20)); const short* b = B[k];
+        int w = b[4], x = nl - (w - (nr - nl)) / 2;
+        blit(ITEMS, b[0], b[1], b[2] - b[0], b[3] - b[1], (float)x, (float)(nt - 6), false, a);
+    } else if (s.runfold && s.rsub > 0) {                          // unfolding (1..7) or folding away (17..10)
+        int h = s.rsub < 10 ? s.rsub - 1 : s.rsub + 1 - 10;        // (drawn before the counter moved on)
+        h = std::max(0, std::min(9, h));
+        if (h > 0) blit(ITEMS, 16, 32, 9, h, (float)(nl + 1), (float)(nt - h), false, a);
+    }
+}
+
+// one piece of an enemy sheet drawn into a box (Sammy's CopyMask: stretched if the sizes differ)
+void Look::piece(int sh, const QR& src, const QR& dst, Uint8 a) {
+    if (sh < 0 || !tex[sh]) return;
+    int sw = src.r - src.l, shh = src.b - src.t, dw = dst.r - dst.l, dh = dst.b - dst.t;
+    if (sw <= 0 || shh <= 0 || dw <= 0 || dh <= 0) return;
+    SDL_Rect s{src.l, src.t, sw, shh}, d{dst.l, dst.t, dw, dh};
+    SDL_SetTextureAlphaMod(tex[sh], a);
+    SDL_RenderCopy(r, tex[sh], &s, &d);
+    SDL_SetTextureAlphaMod(tex[sh], 255);
+}
+int Look::foeSheet(int type) const { const EnemyInfo* in = enemyInfo(type == 25 ? 16 : type); return in ? sheet(type == 25 ? "pic214" : in->sheet) : -1; }
+
+// what an enemy leaves in the background (posts, nests, pads, wrecks): drawn behind everything that moves
+void Look::foeBack(const Foe& f, Uint8 a) {
+    int sh = foeSheet(f.type);
+    for (auto& st : f.stamps) piece(sh, st.src, st.dst, a);
+    if (f.beam) { SDL_SetRenderDrawColor(r, 252, 243, 5, a);   // QuickDraw yellow (ForeColor 69)
+                  SDL_Rect b{f.beamR.l, f.beamR.t, f.beamR.r - f.beamR.l, f.beamR.b - f.beamR.t}; SDL_RenderFillRect(r, &b); }
+}
+void Look::foe(const Foe& f, Uint8 a) {
+    int sh = foeSheet(f.type);
+    if (f.visible()) piece(sh, f.f, f.r, a);
+    if (f.yOn) piece(sh, f.yf, f.yr, a);
+    if (f.xOn) piece(sh, f.xf, f.xr, a);
+}
+// an enemy in the editor: exactly as it looks on its first tick in the game
+void Look::enemy(const Enemy& e, const std::vector<Plat>& plats, Uint8 a) {
+    if (robotType(e.type)) {                                         // the red twin / blue hunter / white twin: Sammy standing, in colour
+        QR b = placedBox(e); tint(e.type == kTwinType ? 1 : e.type == kGhostType ? 4 : 2);
+        blit(ROBOT, F_STAND.x, F_STAND.y, F_STAND.w, F_STAND.h, b.l + 6 - F_STAND.w / 2.0f, (float)b.b - F_STAND.h, !enemyFacesRight(e), a);
+        tint(0); return;
+    }
+    Foe f = makeFoe(e, 2, plats);
+    FoeWorld w; int hp = 131, gas = 0, lives = 3, ammo = 10; long score = 0;
+    std::vector<RockView> none; std::vector<Foe> one;
+    w.sam = mkRect(-500, -500, -483, -456); w.health = &hp; w.score = &score; w.gas = &gas; w.lives = &lives; w.ammo = &ammo;
+    w.sState = 1; w.plats = &plats; w.rocks = &none; w.foes = &one; w.rng = 1;
+    stepFoe(f, w);
+    foeBack(f, a);
+    bool onScreen = f.r.b > 0 && f.r.r > 0 && f.r.l < kLevelW && f.r.t < kLevelH;
+    if (f.visible() && f.f.r > f.f.l && f.r.r > f.r.l && onScreen) { foe(f, a); return; }
+    const EnemyInfo* in = enemyInfo(e.type); if (!in) return;   // not showing yet on its first tick: show its picture faintly
+    QR box = placedBox(e);
+    if (e.type == 24) box = mkRect((int)e.x, (int)e.y, (int)e.x + 40, (int)e.y + 8);
+    if (e.type == 4 || e.type == 11 || e.type == 13) return;     // their posts / base / pad are already drawn
+    piece(foeSheet(e.type), mkRect(in->fx, in->fy, in->fx + in->fw, in->fy + in->fh), mkRect(box.l, box.t, box.l + in->fw, box.t + in->fh), (e.type == 21 || e.type == 24) ? a : (Uint8)(a / 2));
+}
+// items dropped by enemies (Sammy's item pictures are in the platform tile set)
+void Look::drops(const Sammy& s) {
+    for (auto& d : s.drops) {
+        if (!d.on) continue;
+        QR src; int ps;
+        if (!itemPicture(d.type, ps, src)) itemPicture(13, ps, src);
+        QR b = dropBox(d.type, d.x, d.y);                              // Sammy places it by its left edge, on the floor
+        int w = src.r - src.l, h = src.b - src.t, x = b.l, y = b.b - h;
+        piece(ps, src, mkRect(x, y, x + w, y + h));
+    }
+}
+void Look::enemyIcon(int type, float x, float y, float w, float h) {
+    const EnemyInfo* in = enemyInfo(type); if (!in) return;
+    if (robotType(type)) { tint(type == kTwinType ? 1 : type == kGhostType ? 4 : 2); type = -1; }   // (drawn as below, in colour)
+    int sh = sheet(in->sheet); if (sh < 0) return;
+    float k = std::min(w / in->fw, h / in->fh); k = k >= 1 ? std::floor(std::min(k, 3.0f)) : k;
+    SDL_Rect src{in->fx, in->fy, in->fw, in->fh};
+    SDL_FRect dst{x + (w - in->fw * k) / 2, y + (h - in->fh * k) / 2, in->fw * k, in->fh * k};
+    SDL_RenderCopyF(r, tex[sh], &src, &dst);
+    if (type == -1) tint(0);
+}
+void Look::rocks(const Sammy& s) {                               // a rock, or the pieces of one breaking up (CODE 3 $1EF2)
+    for (auto& sh : s.shots) { if (!sh.on) continue; QR f = sh.fr.r > sh.fr.l ? sh.fr : mkRect(0, 0, 4, 4); piece(MISC, f, sh.r); }
+}
+
+// Sammy's status bar at y 396: health (red, x 75-139), gas (green from x 153, 1 px per 10 gas), lives, rocks (10 dots).
+void Look::hud(const Sammy* s) {
+    blit(HUD, 0, 0, 640, 52, 0, 396);
+    { SDL_Rect box{75, 409, 65, 15}; SDL_SetRenderDrawColor(r, 0, 0, 0, 255); SDL_RenderFillRect(r, &box); }
+    int hpw = s ? std::max(0, s->health) * 65 / kHealthMax : 65;
+    if (hpw > 0) { SDL_Rect hp{75, 409, hpw, 15}; SDL_SetRenderDrawColor(r, 255, 0, 0, 255); SDL_RenderFillRect(r, &hp); }
+    int gas = s ? s->gas : 0;
+    { SDL_Rect box{153, 409, 66, 15}; SDL_SetRenderDrawColor(r, 0, 0, 0, 255); SDL_RenderFillRect(r, &box); }   // empty gas box is black
+    if (gas > 0) { SDL_Rect g{153, 409, std::min(66, gas / 10), 15}; SDL_SetRenderDrawColor(r, 0, 255, 0, 255); SDL_RenderFillRect(r, &g); }
+    for (int i = 0; i < (s ? std::min(3, s->lives) : 3); i++) blit(MISC, 4, 0, 25, 32, 240.0f + 30 * i, 406);
+    int ammo = s ? s->ammo : kAmmoStart;
+    for (int i = 0; i < std::min(10, ammo); i++) blit(MISC, 0, 0, 4, 4, 379.0f + 12 * (i % 5), 414.0f + 10 * (i / 5));
+}
