@@ -11,7 +11,7 @@ The level is drawn at Sammy's own 640 x 480 with Sammy's own art, taken from the
 built into the program (`src/sammy_art.inc`, made by `tools/make_sammy_art.py`):
 the robot and all its frames (rolling, setting off, turning round, jumping, ducking, throwing, rotor),
 the level backgrounds (Sammy's 10, picked per level with **K**), the status bar (health, gas, lives, rocks),
-the teleporter domes (start and exit), the fuel can, the rocks, the lock buttons, the signs and Sammy's arm.
+the teleporter domes (start and exit), the fuel can, the rocks (Quagmire 3's are grey, light and dark, not Sammy's blue), the lock buttons, the signs and Sammy's arm.
 Quagmire 3's Sammy is older: his palette is swapped (in `src/look.cpp`, as the art loads) - the yellow body
 old brass with its orange shadow gone to rust, the blue arms and legs silver, the green joint bands red. Only
 colours change, never pixels; his raised arm and the small Sammy in the lives counter match. The red twin and the
@@ -46,7 +46,8 @@ As in Sammy (CODE 2 $3E5A), while a level is played its number and name are in a
 "Level N  name", black, baseline at (9, 17), in a white box from (4, 4) to 13 px past the text, lined in black, with
 an outer line in the set's colour (Sammy's: QuickDraw red, yellow on backgrounds 3 and 5, green on 4; Quagmire 3's
 own backgrounds get red unless red would not show up on them). It is part of the scenery, so sprites pass over it.
-Sammy draws it in Chicago 12; the program's own bold font stands in for it.
+Sammy draws it in Chicago 12; the program's own bold font stands in for it. On the Switch, whose picture is wider
+than the level, the box sits in the screen's own top left corner (14, 10) instead, over the background at the side.
 
 ## Ladders
 
@@ -114,8 +115,8 @@ As in Sammy, a level is finished by getting from the start to the exit teleporte
 **Q**. Sammy reaches up to it, beams away (both animations are the original's), and the next level file in the
 folder starts, keeping score, lives, health, gas and rocks. Sammy arrives under the start dome. Teleporters inside a
 level come in numbered pairs and work the same way (Q under one, and he appears under the other). Unlike Sammy, which
-loaded the level again around him, only Sammy moves: lifts, enemies, trapdoors and the lock carry on smoothly, and the "All right!" voice is kept
-for leaving by the exit. One change from Sammy: losing a life always puts him back under the level's start
+loaded the level again around him, only Sammy moves: lifts, enemies, trapdoors and the lock carry on smoothly, and Sammy's "All right!" voice is left out
+altogether (inside a level and at the exit). One change from Sammy: losing a life always puts him back under the level's start
 teleporter, not under the teleporter he last came in by, so a teleporter can be used as a trap. Older level files with a "goal" floor still open: the middle of that floor becomes the
 exit.
 
@@ -473,10 +474,8 @@ a new game at any checkpoint reached ("Level 1 (new game)", "Level 6" ...; it op
 goes back to the title screen; after the last level comes THE END, with the score. In a game, - has Resume, Sound, Picture,
 Scanlines, Controls, Restart Level and Return to Title.
 
-**My Levels** (- on the title screen) is the old list of levels (with a picture of the chosen one): Up/Down choose,
-A plays, B back to the title. The sample levels are copied to `sdmc:/switch/Quagmire3/Levels` the first time; copy
-level files (`.q3l`) made on the Mac into that folder to try them on the Switch without a new build. Editing stays on
-the Mac. Settings are kept in `sdmc:/switch/Quagmire3/switch-settings.txt`.
+The Switch plays the game's own levels only (no list of other levels: trying levels is the Mac's job). Settings are
+kept in `sdmc:/switch/Quagmire3/switch-settings.txt`.
 
 Controls (as the Sammy port): d-pad or left stick move (down = duck), Up or Y climb ladders (and up with the rotor), A or B
 jump, X Sammy's "Q" for everything but the rotor (teleporters, signs, lock buttons, picking up, catching bars),

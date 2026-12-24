@@ -523,9 +523,8 @@ static void states(const Level& L, Sammy& s, const Params& P) {
         }
         if (s.sub == 50) {                                        // gone: off to where it leads
             s.teleportNow = true;
-            // "All right!" (450) as he leaves the level by the exit. (Sammy said it at any teleporter, as each one took
-            // him to a new screen; Quagmire 3's teleporters in a level are quiet.)
-            if (L.hasExit() && s.termIdx == 0) s.sounds.push_back(450);
+            // (Sammy says "All right!" (450) here, as each teleporter took him to a new screen. Quagmire 3 leaves it
+            // out: its teleporters in a level are quiet, and so is the exit)
         }
         break;
     case 32: {                                                    // (Quagmire 3) the blue hunter pulls itself together:

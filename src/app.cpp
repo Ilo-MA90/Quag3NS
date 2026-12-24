@@ -890,7 +890,7 @@ struct App {
     std::vector<int> nxItems() const {
         std::vector<int> v = {0};
         bool title = !playing && nxMode == 0;
-        if (title) { v.push_back(7); v.push_back(8); }
+        if (title) v.push_back(7);                                   // (My Levels is gone from the Switch: the Mac is for trying levels)
         if (playing && !campaign) v.push_back(1);
         v.push_back(2); v.push_back(5); v.push_back(6); v.push_back(3);
         if (playing) v.push_back(4);
@@ -1028,6 +1028,7 @@ struct App {
                 SDL_Rect dd{kSideX + x, y, tw, th}; SDL_RenderCopy(ren, look.tex[bi], nullptr, &dd); }
         }
         SDL_Rect lv{kSideX, 0, kLevelW, kLevelH}; SDL_RenderCopy(ren, look.screen, nullptr, &lv);
+        if (playing) drawLevelBox(14 - 4, 10 - 4);                  // the level box: in the screen's top left corner (14, 10), not the level's
         float s = (float)oh / kLevelH; SDL_FRect dst{(ow - kCanvasW * s) / 2, 0, kCanvasW * s, (float)oh};
         SDL_Texture* src = canvas;
         int K = std::max(1, (int)std::ceil(s - 0.01f));
@@ -1194,16 +1195,16 @@ struct App {
     // Sammy's level box (CODE 2 $3E5A), drawn into the scenery when a level starts: "Level N  name" in Chicago 12, black,
     // baseline at (9, 17), in a white box from (4, 4) to 13 px past the text's width, 17 high, lined in black, with an
     // outer line in the set's colour. (Chicago isn't ours to ship, so the nearest of our fonts stands in for it.)
-    void drawLevelBox() {
+    void drawLevelBox(float ox = 0, float oy = 0) {               // (ox, oy: moved, for the Switch's wider picture)
         int n = cur + 1;                                            // (Sammy stops counting at 100; Quagmire 3 has one more)
         std::string txt = "Level " + std::to_string(n) + "  " + L.name;
         const float size = 12; float w = g.textWidth(txt, size, true);
         int right = (int)std::ceil(w) + 13;
         SDL_Color oc = Look::levelBoxColour(L.background);
-        g.frame(3, 3, right - 3 + 1, 21 - 3 + 1, Col{oc.r, oc.g, oc.b, 255});
-        g.rect(4, 4, right - 4, 21 - 4, rgb(0xffffff));
-        g.frame(4, 4, right - 4, 21 - 4, rgb(0x000000));
-        g.text(txt, 9, 17 - kAtlasAscentPx(size), size, rgb(0x000000), true);
+        g.frame(ox + 3, oy + 3, right - 3 + 1, 21 - 3 + 1, Col{oc.r, oc.g, oc.b, 255});
+        g.rect(ox + 4, oy + 4, right - 4, 21 - 4, rgb(0xffffff));
+        g.frame(ox + 4, oy + 4, right - 4, 21 - 4, rgb(0x000000));
+        g.text(txt, ox + 9, oy + 17 - kAtlasAscentPx(size), size, rgb(0x000000), true);
     }
     static float kAtlasAscentPx(float size) { return 29.0f / 32.0f * size; }
     void drawField() {
@@ -1223,7 +1224,7 @@ struct App {
         for (auto& b : L.bars) look.bar(b);
         for (auto& sg : L.signs) look.sign(sg);
         look.lockButtons(L.lock, playing ? &sam : nullptr);
-        if (playing) drawLevelBox();                                // (part of the scenery, as in Sammy: sprites go over it)
+        if (playing && !switchUI) drawLevelBox();                   // (part of the scenery, as in Sammy: sprites go over it; the Switch puts it nearer its screen's corner)
         if (playing) { for (auto& d : sam.lifts) if (d.on) look.lift(d.r, d.wide, L.tiles); }
         else for (size_t i = 0; i < L.lifts.size(); i++) look.lift(liftBox(L.lifts[i]), L.lifts[i].wide, L.tiles, (Uint8)((int)i == L.lock.liftT && L.lock.on ? 110 : 255));
         look.startDome(L); look.exitDome(L);

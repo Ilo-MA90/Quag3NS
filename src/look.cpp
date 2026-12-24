@@ -52,7 +52,14 @@ bool Look::init(SDL_Renderer* ren) {
         const std::vector<Uint8> orig = px;                        // (Sammy's own colours: the twins and the hunter are made from these)
         bool recoloured = !q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm") || !std::strcmp(a.name, "misc"));
         if (!q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm"))) sammyColours(px, a.w, 0, 0, a.w, a.h);
-        else if (!q && !std::strcmp(a.name, "misc")) sammyColours(px, a.w, 4, 0, std::min(a.w, 29), std::min(a.h, 32));
+        else if (!q && !std::strcmp(a.name, "misc")) {
+            sammyColours(px, a.w, 4, 0, std::min(a.w, 29), std::min(a.h, 32));
+            for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {     // (Quagmire 3) his rock (misc 0,0 - 4,4; the status bar's
+                Uint8* p = &px[((size_t)y * a.w + x) * 4]; if (!p[3]) continue;   // dots too): classic grey, light and dark,
+                if (p[0] == 0x33 && p[1] == 0xcc && p[2] == 0xff) { p[0] = p[1] = p[2] = 184; }   // so it shows on dark and light
+                else if (p[0] == 0x00 && p[1] == 0x66 && p[2] == 0xff) { p[0] = p[1] = p[2] = 92; }
+            }
+        }
         if (recoloured && (origTex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h))) {
             SDL_UpdateTexture(origTex[i], nullptr, orig.data(), a.w * 4);
             SDL_SetTextureBlendMode(origTex[i], SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(origTex[i], SDL_ScaleModeNearest);

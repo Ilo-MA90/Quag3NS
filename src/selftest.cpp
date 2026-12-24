@@ -260,7 +260,7 @@ int selftest(const std::string& dir) {
         return s; };
       Sammy a = run(false); int ta = tele; Sammy b = run(true);
       check(a.won && ta == 4, "Pad Maze: through 4 teleporters to the exit (" + std::to_string(ta) + " teleports)");
-      check(cheerExit == 1 && cheerPad == 0, "\"All right!\" only as he leaves by the exit, not at the level's own teleporters");
+      check(cheerExit == 0 && cheerPad == 0, "no \"All right!\": not at the level's own teleporters, nor at the exit (Quagmire 3)");
       check(b.lives < 3, "Pad Maze: the trap teleporter drops Sammy in the pit (loses a life)");
       { Level tr; tr.load("quagmire3-level 1\nstart 40 300\nfloor 20,300 220,300\nexit 610 100\nfloor 590,100 630,100\npad 1 140 300\npad 1 400 120\n");
         Sammy n = newSammy(tr), t = newSammy(tr); bool went = false;
