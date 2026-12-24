@@ -40,6 +40,8 @@ struct Floor {
     bool goal = false;
     int style = 1;            // Sammy's platform byte +1: 1 = rocks pass through it (drawn in the set's first colour), 0 = rocks break on it
     std::vector<float> traps; // trapdoors (up to 3): the left edge x of each 18 px hole, which opens when anything touches it
+    std::vector<bool> trapSeen;   // (Quagmire 3) each trapdoor: true = it shows (a worn patch), false = hidden as in Sammy ("trap=x:seen")
+    bool seen(size_t k) const { return k < trapSeen.size() && trapSeen[k]; }
     std::vector<Seg> segs;   // rebuilt from pts by build()
     void build();
 };

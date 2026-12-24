@@ -9,7 +9,7 @@ tiles 5
 start 52 60
 exit 550 320
 floor 22,262 132,262
-floor 316,264 576,264 trap=521 trap=561 trap=541
+floor 316,264 576,264 trap=521:seen trap=561:seen trap=541:seen
 floor 518,371 578,371
 item fullhealth 570 364
 lift 206 263 across narrow 1 146 297
@@ -28,7 +28,7 @@ item ammo5 170 357
 item points 260 353
 enemy 1 380 350 left 1 20
 item health 470 353
-sign 110 360 1 Rocks, points, health: roll over them to pick them up.
+sign 110 360 1 Rocks, points, health: stop on one and press [action] to pick it up.
 )Q3L"},
   {"003", R"Q3L(quagmire3-level 1
 name Mind the Gaps
@@ -52,7 +52,7 @@ start 60 370
 exit 590 150
 floor 20,370 620,370
 floor 180,260 470,260
-floor 380,150 620,150
+floor 380,150 620,150 trap=510:seen
 ladder 200 260 370
 ladder 440 150 260
 enemy 1 280 250 right 1 20
@@ -77,7 +77,7 @@ start 60 100
 exit 590 380
 floor 20,100 170,100
 floor 210,170 330,170
-floor 360,240 620,240 trap=560
+floor 360,240 620,240 trap=560:seen
 floor 20,330 300,330
 floor 330,380 630,380
 wall 626 250 380 pillar
@@ -126,7 +126,6 @@ enemy 3 300 223 right 1 14
 item ammo5 420 357
 item ammo5 200 247
 item fullhealth 600 353
-sign 100 360 1 Rocks stun birds
 )Q3L"},
   {"010", R"Q3L(quagmire3-level 1
 name Step Lively
@@ -136,7 +135,7 @@ exit 190 200
 floor 20,370 140,370
 floor 175,370 300,370 340,345 420,345
 floor 560,345 625,345
-floor 150,200 400,200
+floor 150,200 400,200 trap=280:seen
 lift 424 345 across narrow 1 412 568
 ladder 370 200 345
 enemy 22 230 355 left 1 2
@@ -190,7 +189,6 @@ item ammo5 100 367
 item ammo5 600 367
 enemy 7 450 246 right 1 1
 item fullhealth 420 233
-sign 100 370 1 Rocks set mines off
 )Q3L"},
   {"014", R"Q3L(quagmire3-level 1
 name Old Guard
@@ -218,7 +216,7 @@ start 60 380
 exit 590 110
 floor 20,380 620,380
 floor 120,290 520,290
-floor 20,200 400,200
+floor 20,200 400,200 trap=90:seen
 floor 466,110 620,110
 ladder 480 290 380
 ladder 140 200 290
@@ -536,8 +534,6 @@ ladder 560 300 390
 ladder 320 210 300
 ladder 260 120 210
 item points 150 203
-item fullhealth 500 293
-sign 95 390 1 It's rising. Keep climbing.
 )Q3L"},
   {"034", R"Q3L(quagmire3-level 1
 name Lift Shaft
@@ -559,7 +555,6 @@ enemy 8 250 437 right 30 25
 enemy 8 330 437 right 50 25
 enemy 8 410 437 right 70 25
 item ammo5 560 387
-item fullhealth 560 243
 )Q3L"},
   {"035", R"Q3L(quagmire3-level 1
 name Spire
@@ -588,7 +583,6 @@ ladder 560 210 370
 ladder 580 100 210
 enemy 30 560 166 left 0 0
 enemy 4 240 163 right 120 3
-sign 95 370 1 He copies you, backwards
 )Q3L"},
   {"037", R"Q3L(quagmire3-level 1
 name The High Ground
@@ -679,7 +673,7 @@ exit 600 369
 floor 30,370 110,370
 floor 549,369 619,369
 floor 270,370 390,370
-floor 307,246 627,246 trap=461
+floor 307,246 627,246 trap=461:seen
 floor 579,285 619,285
 ladder 591 246 285
 lift 456 371 across narrow -1 396 547
@@ -703,7 +697,7 @@ enemy 30 320 326 left 0 0
 item poison 230 363
 item points 100 363
 item ammo5 150 367
-sign 95 370 1 Don't touch the green bottle
+sign 95 370 1 greed kills
 )Q3L"},
   {"045", R"Q3L(quagmire3-level 1
 name Hall of Mirrors
@@ -720,7 +714,6 @@ enemy 30 100 326 right 0 0
 enemy 30 520 196 left 0 0
 enemy 4 180 323 right 90 3
 enemy 4 400 193 right 90 3
-item fullhealth 600 363
 )Q3L"},
   {"046", R"Q3L(quagmire3-level 1
 name Cannon Fodder
@@ -732,8 +725,6 @@ floor 440,250 620,250
 ladder 460 250 370
 enemy 2 560 347 left 1 60
 item ammo5 200 367
-item fullhealth 300 363
-sign 95 370 1 Hop the cannonballs
 )Q3L"},
   {"047", R"Q3L(quagmire3-level 1
 name Juggling
@@ -883,7 +874,6 @@ enemy 8 320 257 right 45 25
 enemy 8 420 257 right 60 25
 enemy 14 600 97 left 5 5
 item ammo5 600 377
-item fullhealth 60 253
 item ammo5 200 137
 )Q3L"},
   {"053", R"Q3L(quagmire3-level 1
@@ -927,7 +917,6 @@ enemy 14 200 217 left 5 5
 enemy 5 300 40 right 3 5
 item ammo5 150 377
 item ammo5 500 257
-item fullhealth 300 133
 )Q3L"},
   {"055", R"Q3L(quagmire3-level 1
 name Dodge This!
@@ -985,8 +974,8 @@ exit 570 370
 floor 460,400 620,400
 floor 27,123 617,123
 floor 35,370 605,370
-floor 36,280 606,280 trap=561
-floor 31,200 611,200 trap=61 trap=591
+floor 36,280 606,280 trap=561:seen
+floor 31,200 611,200 trap=61:seen trap=591:seen
 ladder 61 280 370
 ladder 571 123 200
 ladder 322 200 280
@@ -1007,7 +996,6 @@ enemy 9 300 245 right 2 0
 enemy 9 420 245 right 2 0
 enemy 31 560 206 left 8 6
 item ammo5 300 367
-item fullhealth 120 363
 )Q3L"},
   {"059", R"Q3L(quagmire3-level 1
 name Hot Pursuit
@@ -1062,7 +1050,6 @@ pad 3 580 240
 pad 3 260 120
 enemy 31 40 326 right 6 5
 item ammo5 500 367
-item fullhealth 320 113
 )Q3L"},
   {"062", R"Q3L(quagmire3-level 1
 name Zap Trap
@@ -1076,7 +1063,7 @@ enemy 31 540 206 left 6 6
 enemy 4 200 323 right 140 3
 item ammo5 100 367
 item ammo5 150 367
-sign 95 370 1 A stunned hunter can't dodge
+sign 95 370 1 stunned, he cannot dodge
 )Q3L"},
   {"063", R"Q3L(quagmire3-level 1
 name Acid Test
@@ -1332,7 +1319,6 @@ enemy 10 400 156 right 3 0
 enemy 10 470 156 right 4 0
 enemy 10 120 66 right 4 0
 item ammo5 560 257
-item fullhealth 300 143
 )Q3L"},
   {"080", R"Q3L(quagmire3-level 1
 name Foundry
@@ -1350,7 +1336,6 @@ enemy 10 450 266 right 5 0
 enemy 2 560 237 left 1 70
 enemy 10 200 156 right 2 0
 item ammo5 500 367
-item fullhealth 300 253
 )Q3L"},
   {"081", R"Q3L(quagmire3-level 1
 name Snake Pit
@@ -1370,8 +1355,6 @@ enemy 8 400 437 right 70 25
 enemy 18 380 268 right 1 1
 item ammo5 100 317
 item ammo5 320 437
-item fullhealth 560 313
-sign 95 320 1 A rock turns a snake round
 )Q3L"},
   {"082", R"Q3L(quagmire3-level 1
 name Knight Watch
@@ -1387,7 +1370,6 @@ enemy 19 300 332 left 1 1
 enemy 19 200 202 right 1 1
 item ammo5 150 367
 item ammo5 500 237
-item fullhealth 560 113
 )Q3L"},
   {"083", R"Q3L(quagmire3-level 1
 name Hopscotch
@@ -1403,7 +1385,6 @@ enemy 15 380 338 left 6 -6
 enemy 15 540 338 left 6 -6
 item ammo5 100 367
 item ammo5 260 367
-item fullhealth 420 363
 )Q3L"},
   {"084", R"Q3L(quagmire3-level 1
 name Shadowplay
@@ -1438,7 +1419,6 @@ enemy 19 300 142 right 1 1
 enemy 14 580 37 left 5 5
 item ammo5 300 377
 item ammo5 300 177
-item fullhealth 200 273
 )Q3L"},
   {"086", R"Q3L(quagmire3-level 1
 name Icicle Alley
@@ -1452,8 +1432,6 @@ enemy 21 300 0 right 1 5
 enemy 21 380 0 right 1 3
 enemy 21 460 0 right 1 4
 enemy 21 540 0 right 1 5
-item fullhealth 340 363
-sign 95 370 1 Watch for the shaking
 )Q3L"},
   {"087", R"Q3L(quagmire3-level 1
 name Turret Run
@@ -1469,7 +1447,6 @@ enemy 20 280 280 left 5 0
 enemy 20 540 160 left 5 0
 item ammo5 150 367
 item ammo5 400 367
-item fullhealth 300 233
 )Q3L"},
   {"088", R"Q3L(quagmire3-level 1
 name Bombs Away
@@ -1483,7 +1460,6 @@ enemy 24 0 30 right 1 0
 enemy 8 300 367 right 20 25
 enemy 8 420 367 right 40 25
 item ammo5 600 367
-item fullhealth 300 243
 )Q3L"},
   {"089", R"Q3L(quagmire3-level 1
 name Gas Leak
@@ -1526,7 +1502,7 @@ start 60 380
 exit 40 70
 floor 20,380 620,380
 floor 20,270 500,270
-floor 120,160 620,160
+floor 120,160 620,160 trap=570
 floor 20,70 200,70
 ladder 480 270 380
 ladder 140 160 270
@@ -1558,7 +1534,6 @@ enemy 10 320 196 right 3 0
 enemy 10 440 196 right 4 0
 enemy 10 250 96 right 3 0
 enemy 10 380 96 right 4 0
-item fullhealth 300 283
 )Q3L"},
   {"093", R"Q3L(quagmire3-level 1
 name Hall of Fame
@@ -1596,7 +1571,6 @@ enemy 9 320 245 right 2 0
 enemy 9 440 245 right 2 0
 enemy 31 20 326 right 6 5
 item ammo5 100 367
-item fullhealth 500 243
 )Q3L"},
   {"095", R"Q3L(quagmire3-level 1
 name Mansion
@@ -1608,8 +1582,8 @@ floor 20,400 300,400
 floor 11,365 631,365 trap=601
 floor 88,310 108,310
 floor 102,279 542,279
-floor 101,197 541,197 trap=401
-floor 78,110 558,110 trap=481
+floor 101,197 541,197 trap=401:seen
+floor 78,110 558,110 trap=481:seen
 floor 78,110 158,50 478,50 558,110
 floor 533,300 553,300
 item invincible 627 358.5
@@ -1671,7 +1645,6 @@ enemy 31 300 86 left 8 6
 enemy 32 480 86 left 3 0 q:How do you leave a level?|Fall off the edge|Lose all your lives|Through the exit
 item ammo5 150 367
 item ammo5 450 247
-item fullhealth 300 123
 )Q3L"},
   {"098", R"Q3L(quagmire3-level 1
 name The Long Way Up
@@ -1710,7 +1683,6 @@ enemy 31 40 216 right 6 6
 enemy 4 300 213 right 200 3
 enemy 9 520 255 right 1 0
 enemy 32 330 96 left 2 0 q:What beats the red twin?|A rock|A zapper|A mine
-item fullhealth 120 253
 item ammo5 450 373
 )Q3L"},
   {"100", R"Q3L(quagmire3-level 1
@@ -1731,10 +1703,34 @@ ladder 320 230 310
 ladder 40 150 230
 lift 522 150 updown wide -1 70 156
 enemy 31 20 346 right 10 8
-item fullhealth 200 223
 item ammo5 600 307
 item points 340 143
 sign 140 390 1 Climb!
 )Q3L"},
+  {"101", R"Q3L(quagmire3-level 1
+name Sammy Awakes
+background 31
+tiles 4
+acid 470 66 4 8
+start 40 390
+exit 45 60
+floor 20,390 70,390
+floor 124,390 140,390
+floor 198,390 214,390
+floor 270,390 286,390
+floor 344,390 360,390
+floor 414,390 430,390
+floor 488,390 620,390
+floor 560,300 620,300
+floor 396,300 426,300
+floor 20,300 250,300
+floor 70,210 300,210
+floor 330,120 560,120
+floor 20,60 80,60
+ladder 592 300 390
+bar 412 548 254
+item fuel 411 295.5
+bar 232 388 254
+)Q3L"},
 };
-static const int kCampaignCount = 100;
+static const int kCampaignCount = 101;

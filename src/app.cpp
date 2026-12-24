@@ -547,9 +547,13 @@ struct App {
             if (fi < 0 || best > 12) { setStatus("Click on a floor to put a trapdoor in it"); break; }
             pushUndo(); auto& tr = L.floors[fi].traps; float x = std::round(ws.x - 9);
             auto it = std::find_if(tr.begin(), tr.end(), [&](float v) { return w.x >= v - 6 && w.x <= v + 24; });
-            if (it != tr.end()) { tr.erase(it); setStatus("Trapdoor taken away"); }
+            auto& seen = L.floors[fi].trapSeen; seen.resize(tr.size(), false);
+            if (it != tr.end() && (SDL_GetModState() & KMOD_SHIFT)) {          // Shift-click: hidden <-> shows (a worn patch)
+                size_t k = (size_t)(it - tr.begin()); seen[k] = !seen[k];
+                setStatus(seen[k] ? "Trapdoor shows: a darker worn patch with two rivets gives it away" : "Trapdoor hidden, as in Sammy"); }
+            else if (it != tr.end()) { seen.erase(seen.begin() + (it - tr.begin())); tr.erase(it); setStatus("Trapdoor taken away"); }
             else if (tr.size() >= 3) { undo.pop_back(); setStatus("Sammy has room for 3 trapdoors in a floor"); break; }
-            else { tr.push_back(x); setStatus("Trapdoor: it drops open when anything rolls onto it"); }
+            else { tr.push_back(x); seen.push_back(false); setStatus("Trapdoor (hidden): it drops open when anything rolls onto it. Shift-click it to let it show"); }
             changed(); break;
         }
         case T_SIGN: {
@@ -900,7 +904,7 @@ struct App {
             if (!down) return;
             std::vector<int> it = nxItems();
             if (page == 2) { if (b == NB_A || b == NB_B || b == NB_MINUS) page = 0; return; }
-            if (page == 1) {                                        // Level Select: the checkpoints reached (two columns of 10)
+            if (page == 1) {                                        // Level Select: the checkpoints reached (columns of 10)
                 std::vector<int> cp = nxCheckpoints(); int n = (int)cp.size();
                 lvlSel = std::max(0, std::min(lvlSel, n - 1));
                 if (b == NB_DU || b == NB_SU) lvlSel = (lvlSel + n - 1) % n;
@@ -1064,8 +1068,8 @@ struct App {
                                         : id == 5 ? (nxFilter ? "Picture:  Sharp" : "Picture:  Smooth") : id == 6 ? (nxScan == 0 ? "Scanlines:  Off" : nxScan == 1 ? "Scanlines:  Light" : "Scanlines:  Strong")
                                         : id == 3 ? "Controls" : "Restart Level");
         int n = page == 2 ? (int)ctl.size() : (int)items.size();
-        const int cols = page == 1 && n > 10 ? 2 : 1, rows = page == 1 ? std::min(n, 10) : n;
-        float rowH = 31 * k, head = 70 * k, foot = 38 * k, w = (page == 2 ? 640 : page == 1 && cols == 2 ? 560 : 380) * k, h = head + foot + rows * rowH;
+        const int cols = page == 1 ? std::max(1, (n + 9) / 10) : 1, rows = page == 1 ? std::min(n, 10) : n;   // (columns of 10: 101 levels make 21 checkpoints)
+        float rowH = 31 * k, head = 70 * k, foot = 38 * k, w = (page == 2 ? 640 : page == 1 && cols >= 3 ? 760 : page == 1 && cols == 2 ? 560 : 380) * k, h = head + foot + rows * rowH;
         float cx = W / 2, cy = H / 2, x0 = cx - w / 2, y0 = cy - h / 2;
         nxPanel(cx, cy, w, h);
         if (page == 2 || page == 1) { const char* tt = page == 2 ? "CONTROLS" : "LEVEL SELECT"; float tw = g.textWidth(tt, 26 * k, true); g.text(tt, cx - tw / 2, y0 + 16 * k, 26 * k, rgb(0x9B2257), true); }
@@ -1191,7 +1195,7 @@ struct App {
     // baseline at (9, 17), in a white box from (4, 4) to 13 px past the text's width, 17 high, lined in black, with an
     // outer line in the set's colour. (Chicago isn't ours to ship, so the nearest of our fonts stands in for it.)
     void drawLevelBox() {
-        int n = std::min(100, cur + 1);
+        int n = cur + 1;                                            // (Sammy stops counting at 100; Quagmire 3 has one more)
         std::string txt = "Level " + std::to_string(n) + "  " + L.name;
         const float size = 12; float w = g.textWidth(txt, size, true);
         int right = (int)std::ceil(w) + 13;
@@ -1214,7 +1218,7 @@ struct App {
         for (size_t i = 0; i < L.floors.size(); i++) {
             std::vector<std::pair<float, bool>> tr;
             for (size_t k = 0; k < L.floors[i].traps.size(); k++) tr.push_back({L.floors[i].traps[k], playing && i < sam.trapOpen.size() && k < sam.trapOpen[i].size() && sam.trapOpen[i][k]});
-            look.floorTiles(L.floors[i], L.tiles, &tr);
+            look.floorTiles(L.floors[i], L.tiles, &tr, 255, &L.floors[i].trapSeen);
         }
         for (auto& b : L.bars) look.bar(b);
         for (auto& sg : L.signs) look.sign(sg);
@@ -1288,7 +1292,7 @@ struct App {
                 if (sel.k == Sel::LOCK) { Col c = C_CYAN; c.a = 200; float lx = (a.l + b2.r) / 2.0f, ly = a.b;
                     if (L.lock.liftT >= 0 && L.lock.liftT < (int)L.lifts.size()) { QR q = liftBox(L.lifts[L.lock.liftT]); g.dashed(sx(lx), sy(ly), sx((q.l + q.r) / 2.0f), sy(q.t), 1.5f, c, 5, 4); }
                     if (L.lock.wallT >= 0 && L.lock.wallT < (int)L.walls.size()) { auto& d = L.walls[L.lock.wallT]; g.dashed(sx(lx), sy(ly), sx(d.x + 4), sy(d.top), 1.5f, c, 5, 4); } } }
-            for (auto& f : L.floors) for (float tx : f.traps) { float y; if (floorYAt(f, tx + 9, y)) g.frame(sx(tx), sy(y) - 2, 18 * fs_, 4 + 8 * fs_, rgb(0xffb000, 160), 1.5f); }
+            for (auto& f : L.floors) for (size_t k = 0; k < f.traps.size(); k++) { float tx = f.traps[k], y; if (floorYAt(f, tx + 9, y)) g.frame(sx(tx), sy(y) - 2, 18 * fs_, 4 + 8 * fs_, f.seen(k) ? rgb(0x7ee08a, 200) : rgb(0xffb000, 160), f.seen(k) ? 2.5f : 1.5f); }
             for (size_t i = 0; i < L.enemies.size(); i++) {                // red birds: show the walk
                 const Enemy& e = L.enemies[i]; if (e.type != 3) continue;
                 float dir = enemyFacesRight(e) ? 1.0f : -1.0f, len = (e.wA - 1) * 8.0f + 1, cx = e.x + 15.5f, y = e.y + 30;

@@ -18,6 +18,20 @@ int Look::sheet(const char* name) const {
 static_assert(kArtSheetCount + kQ3BackgroundCount + kQuagArtCount <= Look::kTexMax, "more pictures than Look can hold: raise kTexMax");
 const char* Look::backgroundName(int n) { return n > 10 && n - 11 < kQ3BackgroundCount ? kQ3Backgrounds[n - 11].name : ""; }
 
+// (Quagmire 3) Sammy, years on: his yellow body is old brass (the orange shadow gone to rust), his blue arms
+// and legs silver, his green joint bands red. A swap of his palette only: every pixel stays where Sammy's art has it.
+// Done on his frames, the arm he raises for a bar, and the small Sammy in the lives counter (misc 4,0 - 29,32).
+static void sammyColours(std::vector<Uint8>& px, int w, int x0, int y0, int x1, int y1) {
+    static const Uint8 swap[][6] = {
+        {255, 255, 0, 212, 190, 128}, {255, 204, 0, 170, 140, 78}, {255, 102, 0, 118, 72, 44},   // body: old brass, its rusty shadow
+        {102, 153, 255, 214, 218, 224}, {102, 102, 255, 150, 156, 166},                         // arms and legs: silver
+        {0, 238, 0, 196, 44, 34}, {0, 187, 0, 160, 36, 28}, {0, 119, 0, 110, 24, 20}};           // joint bands: red
+    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
+        Uint8* p = &px[((size_t)y * w + x) * 4]; if (!p[3]) continue;
+        for (auto& s : swap) if (p[0] == s[0] && p[1] == s[1] && p[2] == s[2]) { p[0] = s[3]; p[1] = s[4]; p[2] = s[5]; break; }
+    }
+}
+
 bool Look::init(SDL_Renderer* ren) {
     r = ren;
     for (int i = 0; i < kQ3BackgroundCount && kArtSheetCount + i < kTexMax; i++) {      // Quagmire 3's backgrounds (bg11 on)
@@ -35,6 +49,14 @@ bool Look::init(SDL_Renderer* ren) {
         size_t o = 0;
         for (unsigned k = 0; k + 4 < a.len && o < px.size(); k += 5)
             for (int n = 0; n < a.rle[k] && o < px.size(); n++) { px[o] = a.rle[k + 1]; px[o + 1] = a.rle[k + 2]; px[o + 2] = a.rle[k + 3]; px[o + 3] = a.rle[k + 4]; o += 4; }
+        const std::vector<Uint8> orig = px;                        // (Sammy's own colours: the twins and the hunter are made from these)
+        bool recoloured = !q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm") || !std::strcmp(a.name, "misc"));
+        if (!q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm"))) sammyColours(px, a.w, 0, 0, a.w, a.h);
+        else if (!q && !std::strcmp(a.name, "misc")) sammyColours(px, a.w, 4, 0, std::min(a.w, 29), std::min(a.h, 32));
+        if (recoloured && (origTex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h))) {
+            SDL_UpdateTexture(origTex[i], nullptr, orig.data(), a.w * 4);
+            SDL_SetTextureBlendMode(origTex[i], SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(origTex[i], SDL_ScaleModeNearest);
+        }
         tex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h);
         if (!tex[i]) return false;
         SDL_UpdateTexture(tex[i], nullptr, px.data(), a.w * 4);
@@ -42,7 +64,7 @@ bool Look::init(SDL_Renderer* ren) {
         SDL_SetTextureScaleMode(tex[i], SDL_ScaleModeNearest);
         tw[i] = a.w; th[i] = a.h;
         {   // a pale copy for the white twin: each colour's brightness, lifted towards white (the darkest lines stay grey)
-            std::vector<Uint8> wp = px;
+            std::vector<Uint8> wp = orig;
             for (size_t k = 0; k + 3 < wp.size(); k += 4) {
                 int lum = (wp[k] * 30 + wp[k + 1] * 59 + wp[k + 2] * 11) / 100, v = 120 + lum * 135 / 255;
                 wp[k] = (Uint8)std::min(255, v - 6); wp[k + 1] = (Uint8)std::min(255, v - 2); wp[k + 2] = (Uint8)std::min(255, v + 6);
@@ -56,6 +78,7 @@ bool Look::init(SDL_Renderer* ren) {
         }
         // a blue copy for the blue hunter: each colour's brightness, in blue (black stays black). (Tinting can't do
         // it: Sammy is yellow, and yellow has no blue in it to keep)
+        px = orig;
         for (size_t k = 0; k + 3 < px.size(); k += 4) {
             int lum = (px[k] * 30 + px[k + 1] * 59 + px[k + 2] * 11) / 100;
             px[k] = (Uint8)(lum * 30 / 100); px[k + 1] = (Uint8)(lum * 55 / 100); px[k + 2] = (Uint8)std::min(255, lum * 115 / 100);
@@ -136,7 +159,7 @@ void Look::lift(const QR& at, bool wide, int tiles, Uint8 a) {
 // last one cut short), a 29 px right end. Rocks pass through floors of the first column of tiles; the second column is
 // the solid kind. Quagmire 3 floors can slope, so each column of the pattern goes under the floor where it is; on a flat
 // floor that is exactly Sammy's picture. Open trapdoors leave a 30 px gap (from 6 px left of the hole).
-void Look::floorTiles(const Floor& f, int tiles, const std::vector<std::pair<float, bool>>* traps, Uint8 a) {
+void Look::floorTiles(const Floor& f, int tiles, const std::vector<std::pair<float, bool>>* traps, Uint8 a, const std::vector<bool>* seen) {
     int sh = tilesSheet(*this, tiles); if (sh < 0 || !tex[sh] || f.pts.size() < 2) return;
     float fl = f.pts[0].x, fr = fl; for (auto& p : f.pts) { fl = std::min(fl, p.x); fr = std::max(fr, p.x); }
     int l = (int)std::lround(fl), rr = (int)std::lround(fr), W = rr - l, sx0 = f.style == 0 ? 29 : 0;
@@ -149,10 +172,22 @@ void Look::floorTiles(const Floor& f, int tiles, const std::vector<std::pair<flo
         if (hole) continue;
         int sx, sy;
         if (c >= W - 29) { sx = sx0 + (c - (W - 29)); sy = 8; } else if (c < 29) { sx = sx0 + c; sy = 0; } else { sx = sx0 + (c - 29) % 29; sy = 16; }
+        bool patch = false;                                       // (Quagmire 3) a trapdoor that shows: its 30 px are worn darker
+        if (traps && seen) for (size_t k = 0; k < traps->size() && k < seen->size(); k++)
+            if ((*seen)[k] && !(*traps)[k].second && x >= (int)std::lround((*traps)[k].first) - 6 && x < (int)std::lround((*traps)[k].first) + 24) patch = true;
         SDL_Rect s{sx, sy, 1, 8}, d{x, (int)std::floor(y), 1, 8};
+        if (patch) SDL_SetTextureColorMod(tex[sh], 184, 184, 184);
         SDL_RenderCopy(r, tex[sh], &s, &d);
+        if (patch) SDL_SetTextureColorMod(tex[sh], 255, 255, 255);
     }
     SDL_SetTextureAlphaMod(tex[sh], 255);
+    if (traps && seen) for (size_t k = 0; k < traps->size() && k < seen->size(); k++) {   // and two rivets, near its ends
+        if (!(*seen)[k] || (*traps)[k].second) continue;
+        int tx = (int)std::lround((*traps)[k].first);
+        for (int rx : {tx - 1, tx + 18}) { float y; if (!floorYAt(f, rx + 0.5f, y)) continue; int yy = (int)std::floor(y);
+            SDL_SetRenderDrawColor(r, 230, 225, 210, a); SDL_RenderDrawPoint(r, rx, yy + 3);
+            SDL_SetRenderDrawColor(r, 60, 50, 40, a); SDL_RenderDrawPoint(r, rx + 1, yy + 4); }
+    }
 }
 
 // A wall (CODE 2 $4A88): 8 px wide, from the platform tile set: a 29 px top, 29 px middle pieces, a 29 px bottom.
@@ -274,12 +309,15 @@ void Look::sammyStanding(float x, float y, Uint8 a) { blit(ROBOT, F_STAND.x, F_S
 void Look::tint(int mode) {                                         // every sheet: the robot, its arm and rotor, the rocks
     static const Uint8 c[5][3] = {{255, 255, 255}, {255, 50, 40}, {255, 255, 255}, {255, 240, 40}, {255, 255, 255}};
     int m = mode < 0 || mode > 4 ? 0 : mode;
+    const bool wantOrig = m == 1 || m == 3;                             // red twin, flash: tinted over Sammy's old colours, as before
+    if (origOn && !wantOrig) { for (int i = 0; i < kTexMax; i++) if (origTex[i]) std::swap(tex[i], origTex[i]); origOn = false; }
     if (whiteOn && m != 4) { for (int i = 0; i < kTexMax; i++) if (whiteTex[i]) std::swap(tex[i], whiteTex[i]); whiteOn = false; }
     if ((m == 2) != blueOn) {                                           // blue: Sammy's sheets' blue copies, swapped in
         for (int i = 0; i < kTexMax; i++) if (blueTex[i]) std::swap(tex[i], blueTex[i]);
         blueOn = m == 2;
     }
     if (m == 4 && !whiteOn) { for (int i = 0; i < kTexMax; i++) if (whiteTex[i]) std::swap(tex[i], whiteTex[i]); whiteOn = true; }   // white: the pale copies
+    if (wantOrig && !origOn) { for (int i = 0; i < kTexMax; i++) if (origTex[i]) std::swap(tex[i], origTex[i]); origOn = true; }
     for (int i = 0; i < kTexMax; i++) if (tex[i]) SDL_SetTextureColorMod(tex[i], c[m][0], c[m][1], c[m][2]);
 }
 void Look::sammy(const Sammy& s, Uint8 a) {

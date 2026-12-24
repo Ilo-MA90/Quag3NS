@@ -72,7 +72,7 @@ std::string Level::save() const {
         o << "floor";
         for (auto& p : f.pts) o << " " << num(p.x) << "," << num(p.y);
         if (f.style == 0) o << " solid";
-        for (float x : f.traps) o << " trap=" << num(x);
+        for (size_t k = 0; k < f.traps.size(); k++) o << " trap=" << num(f.traps[k]) << (f.seen(k) ? ":seen" : "");
         o << "\n";
     }
     for (auto& it : items) o << "item " << kItemNames[it.type] << " " << num(it.p.x) << " " << num(it.p.y) << "\n";
@@ -137,7 +137,7 @@ bool Level::load(const std::string& text, std::string* err) {
             while (ls >> tok) {
                 if (tok == "goal") { f.goal = true; continue; }
                 if (tok == "solid") { f.style = 0; continue; }
-                if (tok.rfind("trap=", 0) == 0) { if (f.traps.size() < 3) f.traps.push_back(std::strtof(tok.c_str() + 5, nullptr)); continue; }
+                if (tok.rfind("trap=", 0) == 0) { if (f.traps.size() < 3) { f.traps.push_back(std::strtof(tok.c_str() + 5, nullptr)); f.trapSeen.push_back(tok.find(":seen") != std::string::npos); } continue; }
                 Vec2 p; char c;
                 std::istringstream ts(tok);
                 if (!(ts >> p.x >> c >> p.y) || c != ',') return bad("floor points are written x,y");

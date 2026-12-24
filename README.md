@@ -12,6 +12,11 @@ built into the program (`src/sammy_art.inc`, made by `tools/make_sammy_art.py`):
 the robot and all its frames (rolling, setting off, turning round, jumping, ducking, throwing, rotor),
 the level backgrounds (Sammy's 10, picked per level with **K**), the status bar (health, gas, lives, rocks),
 the teleporter domes (start and exit), the fuel can, the rocks, the lock buttons, the signs and Sammy's arm.
+Quagmire 3's Sammy is older: his palette is swapped (in `src/look.cpp`, as the art loads) - the yellow body
+old brass with its orange shadow gone to rust, the blue arms and legs silver, the green joint bands red. Only
+colours change, never pixels; his raised arm and the small Sammy in the lives counter match. The red twin and the
+blue hunter's flash are still tinted from his old colours, and the blue hunter and white twin are made from them, so
+they look as before.
 Backgrounds 11 to 67 are Quagmire 3's own tiles (Redwood bark through Swamp cells). They live in
 `art/backgrounds/` and are built into the program as `src/q3_backgrounds.inc` by `tools/make_q3_backgrounds.py`;
 to add more, drop new `Q3_bgNN_name_tile.png` files there, run the script and raise `kBackgroundCount` in
@@ -79,6 +84,18 @@ it on original levels that have them).
   and hangs. Hanging, **A / D** move him along it, **Space** lets go. **- / =** change its length. Up to 6.
 - **Trapdoors (J):** click on a floor to put one in it (up to 3 a floor; click again to take it away). It drops open
   when anything rolls onto it, and stays open.
+  (Quagmire 3) **Shift-click** a trapdoor to let it *show*: a darker, worn patch of floor with two rivets (green in
+  the editor; hidden ones are orange). It works the same, it can just be seen. Sammy's are always hidden.
+  The game's rule: **a trapdoor that is a way down shows; one that is a trick stays hidden.** Debut (1) and All the Way
+  Down (6) teach them (both show; Debut's are the way to its exit), and three early climbs use one to make you
+  think: Up We Go (4) and Step Lively (10) have one to jump on the way to the exit (a fall costs most of your health,
+  and in 10 drops you by the dog), Climbing Frame (15) one in front of the full health. They can be seen, so a fall is
+  the player's own fault: as in the old games, the player is trusted to learn.
+  (Falls hurt in Sammy: more than about 90 px takes health, about 80% of it for 180 px.) From Under Prescher (24) the tricks start: hidden,
+  so by then the player has learnt to be wary. Later, the ones that are part of the route show, so it can be planned:
+  Red Twin's (43, a drop onto the lift), Cat & Mouse's (57, the quick ways down from the hunter) and Mansion's two
+  upstairs (95, short cuts through its floors). The greedy and the careless still fall: Who Let The Dogs Out (25),
+  Pest Control (53), Respite (65), and Mansion's by the invincibility ("dont be greedy") stay hidden.
 - **Solid floors:** select a floor and press **X**: rocks break on it instead of passing through (drawn in the tile
   set's other colour).
 - **Signs (Q):** Sammy's little info terminals. Click above a floor, then type the message (a | starts a new line).
@@ -371,6 +388,16 @@ further, landing on a downhill turns the fall into speed, and the **Boost item**
 Drawing floors: click for corners, drag for curves (or click a few corners and press M).
 Double-click a floor with the select tool to add a bend point, then drag it.
 
+## How the game is meant to feel
+
+- **Fair because it shows you, not because it's easy.** A new thing is shown once, plainly (a sign that names the
+  button, a trapdoor that shows); after that the player is trusted to have learnt it, and mistakes cost what they
+  cost: falls hurt, the acid doesn't wait, a hidden trapdoor is a trick.
+- **Signs are rare and terse.** They name a button the first time it is needed, or drop a hint ("study their
+  movement", "dont be greedy", "greed kills"); they don't explain what the player can find out.
+- **Resources are tight.** Health and lives are few and mostly off the way through, so taking them is a choice
+  (sometimes a trap); from the middle of the game on there is no free health on the route.
+
 ## Signs and buttons
 
 A sign's words can name buttons as `[rotor]`, `[action]` and `[up]`: they are shown as this machine's (on the Mac Q,
@@ -394,7 +421,7 @@ item fuel 200 398
 pad 1 170 410                    (a teleporter pair: Q under one takes Sammy to the other)
 pad 1 470 410
 ladder 550 100 350               (left edge x, the floor it hangs from, the floor it reaches; 18 px wide)
-tiles 2                          (platform style 1-5; a floor line can end with: solid, trap=X for a trapdoor at X)
+tiles 2                          (platform style 1-5; a floor line can end with: solid, trap=X for a trapdoor at X, trap=X:seen for one that shows)
 wall 545 260 370 pillar          (x, top, bottom, pillar or rail)
 bar 225 445 245                  (left, right, height)
 sign 70 370 2 Hello!|Second line (x, the floor it is over, colour 1-3, the message)
@@ -438,12 +465,12 @@ shown 16:9 with their background continued at the sides, as the Sammy port does.
 trumpet fanfare (PICT 183 and snd 425, built in as `src/intro_art.inc` by `tools/make_intro.py`): 50 ticks fading in,
 200 held, 50 fading out; any button skips ahead to the fade.
 
-**The game.** It then shows the title screen ("Sammy Awakes"). **+** (or A) starts a new game: the game's own 100
-levels (the `campaign` folder, numbered 001-100, inside the .nro) in order, keeping lives and score from level to level.
+**The game.** It then shows the title screen ("Sammy Awakes"). **+** (or A) starts a new game: the game's own 101
+levels (the `campaign` folder, numbered 001-101, inside the .nro) in order, keeping lives and score from level to level.
 As in the Quagmire and Sammy ports, every 5th level (1, 6, 11 ... 96) is a checkpoint: the furthest level reached is
 kept in `sdmc:/switch/Quagmire3/progress.txt` (a plain number), and **- > Level Select** on the title screen starts
 a new game at any checkpoint reached ("Level 1 (new game)", "Level 6" ...; it opens on the furthest one). Game Over
-goes back to the title screen; after level 100 comes THE END, with the score. In a game, - has Resume, Sound, Picture,
+goes back to the title screen; after the last level comes THE END, with the score. In a game, - has Resume, Sound, Picture,
 Scanlines, Controls, Restart Level and Return to Title.
 
 **My Levels** (- on the title screen) is the old list of levels (with a picture of the chosen one): Up/Down choose,

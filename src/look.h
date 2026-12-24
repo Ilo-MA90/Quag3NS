@@ -10,7 +10,9 @@ struct Look {
     static constexpr int kTexMax = 128;                  // Sammy's sheets, then Quagmire 3's backgrounds
     SDL_Texture* tex[kTexMax] = {};
     SDL_Texture* blueTex[kTexMax] = {};                  // (Quagmire 3) Sammy's sheets recoloured blue, for the blue hunter
-    SDL_Texture* whiteTex[kTexMax] = {};                 // (Quagmire 3) and pale white, for the white twin
+    SDL_Texture* whiteTex[kTexMax] = {};
+    SDL_Texture* origTex[kTexMax] = {};                  // (Quagmire 3) Sammy's sheets in his old colours (his are re-coloured), for the red twin
+    bool origOn = false;                 // (Quagmire 3) and pale white, for the white twin
     bool blueOn = false; bool whiteOn = false;           // (the copies are swapped in while it's drawn)
     int tw[kTexMax] = {}, th[kTexMax] = {};
     static const char* backgroundName(int n);                // "" for Sammy's own (1-10)
@@ -21,7 +23,7 @@ struct Look {
     void end();                                 // back to the window
     void background(int n);
     void floor(const Floor& f);                                   // the editor's plain band (any slope)
-    void floorTiles(const Floor& f, int tiles, const std::vector<std::pair<float, bool>>* traps = nullptr, Uint8 a = 255);   // Sammy's tiles
+    void floorTiles(const Floor& f, int tiles, const std::vector<std::pair<float, bool>>* traps = nullptr, Uint8 a = 255, const std::vector<bool>* seen = nullptr);   // Sammy's tiles (seen: trapdoors that show)
     void wall(const Wall& w, int tiles, Uint8 a = 255);
     void bar(const Bar& b, Uint8 a = 255);
     void sign(const Sign& g, Uint8 a = 255);

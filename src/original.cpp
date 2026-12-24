@@ -165,6 +165,8 @@ std::vector<std::string> notLikeSammy(const Level& L, const Params& P) {
     if (P.coyote > 0) v.push_back("jump grace is on in the settings (Sammy has none)");
     if (P.momentum) v.push_back("momentum is on in the settings (Sammy has none)");
     if (L.acid.on) v.push_back("rising acid (Quagmire 3's own, not in Sammy)");
+    { bool any = false; for (auto& f : L.floors) for (size_t k = 0; k < f.traps.size(); k++) any |= f.seen(k);
+      if (any) v.push_back("trapdoors that show (Quagmire 3's own: Sammy's are always hidden)"); }
     std::sort(v.begin(), v.end()); v.erase(std::unique(v.begin(), v.end()), v.end());
     return v;
 }
