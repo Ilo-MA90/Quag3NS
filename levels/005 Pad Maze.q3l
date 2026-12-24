@@ -1,0 +1,20 @@
+quagmire3-level 1
+name Pad Maze
+background 4
+start 40 370
+exit 385 100
+floor 20,380 200,380
+floor 440,380 620,380
+floor 20,250 200,250
+floor 440,250 620,250
+floor 230,100 410,100
+pad 1 170 380
+pad 1 470 380
+pad 2 590 380
+pad 2 50 250
+pad 3 170 250
+pad 3 470 250
+pad 4 590 250
+pad 4 260 100
+pad 5 110 250
+pad 5 320 330

@@ -1,0 +1,10 @@
+quagmire3-level 1
+name Hang On
+background 4
+tiles 3
+start 50 300
+exit 595 310
+floor 20,310 250,310
+floor 420,310 620,310
+bar 225 445 245
+sign 80 310 3 At the pit, jump and press Q: your arm|catches the bar. A / D along it, Space to drop.

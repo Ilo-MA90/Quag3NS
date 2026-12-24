@@ -1,0 +1,10 @@
+quagmire3-level 1
+name Going Up
+background 2
+start 60 360
+exit 595 135
+floor 30,370 110,370
+floor 350,380 460,380
+floor 520,135 630,135
+lift 130 370 across narrow 1 100 360
+lift 455 300 updown wide -1 110 386

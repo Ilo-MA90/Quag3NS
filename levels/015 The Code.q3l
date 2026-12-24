@@ -1,0 +1,10 @@
+quagmire3-level 1
+name The Code
+background 3
+tiles 2
+start 50 360
+exit 595 370
+floor 20,370 620,370
+wall 545 260 370 pillar
+sign 70 370 2 Press the buttons (Q) in the right order.|The code changes every time you play.
+lock 150 370 2 2 1,2 wall 1

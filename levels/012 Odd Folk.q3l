@@ -1,0 +1,13 @@
+quagmire3-level 1
+name Odd Folk
+background 3
+start 40 370
+exit 595 380
+floor 20,380 530,380
+floor 60,250 580,250
+floor 555,380 620,380
+enemy 14 500 207 left 5 5
+enemy 23 120 220 right 2 12
+enemy 12 300 218 right 3 3
+enemy 6 600 371 right 30 2
+enemy 1 380 370 left 1 12

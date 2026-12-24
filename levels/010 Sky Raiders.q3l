@@ -1,0 +1,15 @@
+quagmire3-level 1
+name Sky Raiders
+background 9
+start 40 370
+exit 595 380
+floor 20,380 530,380
+floor 200,260 440,260
+floor 555,380 620,380
+item fuel 150 370
+enemy 5 600 150 left 2 5
+enemy 24 0 60 left 1 0
+enemy 17 300 253 left 1 1
+enemy 21 480 0 right 1 4
+enemy 21 520 0 left 1 6
+enemy 16 320 100 right 2 10

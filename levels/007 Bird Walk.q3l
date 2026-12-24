@@ -1,0 +1,10 @@
+quagmire3-level 1
+name Bird Walk
+background 6
+start 40 340
+exit 605 120
+floor 20,350 620,350
+floor 100,200 540,200
+floor 560,120 630,120
+enemy 3 500 323 left 1 45
+enemy 3 120 173 right 1 40

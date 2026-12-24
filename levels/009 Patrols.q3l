@@ -1,0 +1,13 @@
+quagmire3-level 1
+name Patrols
+background 8
+start 40 370
+exit 595 380
+floor 20,380 530,380
+floor 40,290 300,290
+floor 340,290 600,290
+floor 555,380 620,380
+enemy 22 300 365 left 1 2
+enemy 15 150 258 right 6 -6
+enemy 18 400 284 left 1 1
+enemy 19 450 342 left 1 1

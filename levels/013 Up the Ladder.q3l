@@ -1,0 +1,8 @@
+quagmire3-level 1
+name Up the Ladder
+start 60 340
+exit 70 100
+floor 30,350 600,350
+floor 30,100 600,100
+enemy 3 300 73 left 1 45
+ladder 550 100 350

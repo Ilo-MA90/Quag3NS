@@ -1,0 +1,14 @@
+quagmire3-level 1
+name Contraptions
+background 10
+start 40 370
+exit 595 380
+floor 20,380 530,380
+floor 60,250 580,250
+floor 555,380 620,380
+enemy 4 120 333 right 150 1
+enemy 11 420 348 right 1 1
+enemy 13 300 238 right 2 2
+enemy 9 330 375 right 2 0
+enemy 20 560 180 left 5 180
+enemy 2 250 357 left 1 50
