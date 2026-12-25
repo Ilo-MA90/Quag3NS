@@ -59,7 +59,7 @@ static fs::path bundledLevels() {
     return p;
 }
 
-#include "title_art.inc"
+#include "title_anim.h"
 #include "intro_art.inc"
 
 // ---------------- the app ----------------
@@ -844,7 +844,8 @@ struct App {
     // (Q3_SWITCHUI=1 shows all of it on a computer, for testing)
     bool switchUI = false; int menuTop = 0; SDL_Joystick* joy = nullptr; Uint32 padHeld = 0, nxLogical = 0;
     bool menuOpen = false, paused = false, docked = false; int page = 0, mainSel = 0, fadeA = 0, goT = 0, dockCheck = 0;
-    int nxFilter = 1, nxScan = 0; bool nxSound = true;            // Picture: 0 Smooth, 1 Sharp; Scanlines: 0 Off, 1 Light, 2 Strong
+    int nxFilter = 1, nxScan = 0; bool nxSound = true, nxMotion = true;   // (nxMotion: the background's breathing and mist)
+               // Picture: 0 Smooth, 1 Sharp; Scanlines: 0 Off, 1 Light, 2 Strong
     SDL_Texture* canvas = nullptr; SDL_Texture* mid = nullptr; int midK = 0;
     static constexpr int kCanvasW = 854, kSideX = 107;             // 16:9 at Sammy's 480 lines: the level in the middle, its background continued at the sides
     static constexpr const char* kBuild = "v0.0.1";
@@ -854,7 +855,8 @@ struct App {
     int introT = 0; SDL_Texture* logoTex = nullptr;                 // (the first Quagmire's CelluSoft card and its fanfare)
     bool campaign = false; int bestLevel = 1, myCur = 0, lvlSel = 0, endT = 0;
     std::vector<fs::path> campFiles, myFiles;
-    SDL_Texture* titleTex = nullptr;
+    bool quitSting = false;                                         // (Return to Title from a game played the poison's sting)
+    titleanim::Title titleAnim;                                     // (the title screen, gently animated)
     fs::path nxProgressPath() const { return home / "progress.txt"; }
     void nxLoadProgress() { std::ifstream f(nxProgressPath()); int b = 1; if (f >> b && b >= 1) bestLevel = std::max(1, std::min(b, (int)campFiles.size())); }
     void nxSaveProgress() { std::ofstream(nxProgressPath()) << bestLevel << "\n"; }
@@ -864,15 +866,12 @@ struct App {
         if (logoTex) { SDL_DestroyTexture(logoTex); logoTex = nullptr; }
         { SDL_RWops* rw = SDL_RWFromConstMem(kLogoBmp, (int)sizeof kLogoBmp); SDL_Surface* s = rw ? SDL_LoadBMP_RW(rw, 1) : nullptr;
           if (s) { logoTex = SDL_CreateTextureFromSurface(ren, s); SDL_FreeSurface(s); if (logoTex) SDL_SetTextureScaleMode(logoTex, SDL_ScaleModeNearest); } }
-        if (titleTex) { SDL_DestroyTexture(titleTex); titleTex = nullptr; }
-        SDL_RWops* rw = SDL_RWFromConstMem(kTitleBmp, (int)sizeof kTitleBmp);
-        SDL_Surface* s = rw ? SDL_LoadBMP_RW(rw, 1) : nullptr;
-        if (s) { titleTex = SDL_CreateTextureFromSurface(ren, s); SDL_FreeSurface(s); if (titleTex) SDL_SetTextureScaleMode(titleTex, SDL_ScaleModeLinear); }
+        titleAnim.init(ren);                                        // the title screen, in layers (title_anim.h)
     }
     void nxLeaveCampaign() { if (campaign) { campaign = false; files = myFiles; openLevel(myCur); } }
     void nxStartCampaign(int lvl) {                                 // a new game at level lvl (1, or a checkpoint)
         if (campFiles.empty()) return;
-        Sound::stopIntro();
+        Sound::stopIntro(); Sound::playStart();                    // (a new game, or from Level Select: the Start sound)
         if (playing) stopPlay();
         if (!campaign) { myFiles = files; myCur = cur; }
         campaign = true; files = campFiles; openLevel(lvl - 1); nxMode = 0; page = 0;
@@ -883,8 +882,8 @@ struct App {
            NB_SL = 16, NB_SU, NB_SR, NB_SD };                      // (libnx's SDL joystick button order; 16-19: the left stick as a d-pad)
     float u() const { return H / 720.0f; }                          // size of the Switch's menus: 1 in handheld, 1.5 docked
     fs::path nxSettingsPath() const { return home / "switch-settings.txt"; }
-    void nxLoadSettings() { std::ifstream f(nxSettingsPath()); int a, b, c; if (f >> a >> b >> c) { nxFilter = a & 1; nxScan = std::max(0, std::min(2, b)); nxSound = c != 0; } Sound::setMuted(!nxSound); }
-    void nxSaveSettings() { std::ofstream(nxSettingsPath()) << nxFilter << " " << nxScan << " " << (nxSound ? 1 : 0) << "\n"; }
+    void nxLoadSettings() { std::ifstream f(nxSettingsPath()); int a, b, c, d; if (f >> a >> b >> c) { nxFilter = a & 1; nxScan = std::max(0, std::min(2, b)); nxSound = c != 0; if (f >> d) nxMotion = d != 0; } Sound::setMuted(!nxSound); }
+    void nxSaveSettings() { std::ofstream(nxSettingsPath()) << nxFilter << " " << nxScan << " " << (nxSound ? 1 : 0) << " " << (nxMotion ? 1 : 0) << "\n"; }
     // 0 Resume, 7 Level Select (the title screen), 8 My Levels (the title screen), 1 Level List (playing one of My Levels),
     // 2 Sound, 5 Picture, 6 Scanlines, 3 Controls, 4 Restart Level, 9 Return to Title
     std::vector<int> nxItems() const {
@@ -892,7 +891,7 @@ struct App {
         bool title = !playing && nxMode == 0;
         if (title) v.push_back(7);                                   // (My Levels is gone from the Switch: the Mac is for trying levels)
         if (playing && !campaign) v.push_back(1);
-        v.push_back(2); v.push_back(5); v.push_back(6); v.push_back(3);
+        v.push_back(2); v.push_back(5); v.push_back(6); v.push_back(10); v.push_back(3);
         if (playing) v.push_back(4);
         if (playing || nxMode == 1) v.push_back(9);
         return v;
@@ -902,6 +901,18 @@ struct App {
     void switchButton(int b, bool down) {
         if (menuOpen) {                                             // the - menu
             if (!down) return;
+            const int was[4] = {page, mainSel, lvlSel, (int)menuOpen};
+            menuButton(b);
+            if (!menuOpen && campaign && playing && was[0] == 1) return;   // (a game started from Level Select: the Start sound plays)
+            if (quitSting) { quitSting = false; return; }                // (the sting instead of the click)
+            if (b == NB_A || b == NB_PLUS) Sound::playClick(true);
+            else if (page != was[0] || mainSel != was[1] || lvlSel != was[2] || (int)menuOpen != was[3]) Sound::playClick(false);
+            return;
+        }
+        menuKeys(b, down);
+    }
+    void menuButton(int b) {
+        {
             std::vector<int> it = nxItems();
             if (page == 2) { if (b == NB_A || b == NB_B || b == NB_MINUS) page = 0; return; }
             if (page == 1) {                                        // Level Select: the checkpoints reached (columns of 10)
@@ -925,14 +936,17 @@ struct App {
                 else if (id == 2) { nxSound = !nxSound; Sound::setMuted(!nxSound); nxSaveSettings(); }
                 else if (id == 5) { nxFilter ^= 1; nxSaveSettings(); }
                 else if (id == 6) { nxScan = (nxScan + 1) % 3; nxSaveSettings(); }
+                else if (id == 10) { nxMotion = !nxMotion; nxSaveSettings(); }
                 else if (id == 3) page = 2;
                 else if (id == 4) nxPlay();
                 else if (id == 7) { page = 1; lvlSel = (int)nxCheckpoints().size() - 1; }
                 else if (id == 8) nxGoToLevels();
-                else if (id == 9) nxToTitle();
+                else if (id == 9) { bool inGame = playing; nxToTitle(); if (inGame) { Sound::play(409); quitSting = true; } }   // (leaving a game: the poison's sting)
             }
             return;
         }
+    }
+    void menuKeys(int b, bool down) {
         if (!playing && nxMode == 3) {                              // the start-up card: a button skips to its fade out
             if (down && (b == NB_PLUS || b == NB_A || b == NB_B || b == NB_MINUS) && introT < kIntroIn + kIntroHold) introT = kIntroIn + kIntroHold;
             return;
@@ -940,7 +954,7 @@ struct App {
         if (!playing && nxMode == 0) {                              // the title screen: + (or A) starts a new game
             if (!down) return;
             if (b == NB_PLUS || b == NB_A) nxStartCampaign(1);
-            else if (b == NB_MINUS) { menuOpen = true; page = 0; mainSel = 0; }
+            else if (b == NB_MINUS) { menuOpen = true; page = 0; mainSel = 0; Sound::playClick(false); }
             return;
         }
         if (!playing && nxMode == 2) {                              // the end: back to the title
@@ -962,7 +976,7 @@ struct App {
         if (goT > 0) return;                                        // the Game Over card
         if (sam.signNow < 0) {
             if (b == NB_PLUS) { if (down) paused = !paused; return; }
-            if (b == NB_MINUS) { if (down) { menuOpen = true; page = 0; mainSel = 0; paused = false; } return; }
+            if (b == NB_MINUS) { if (down) { menuOpen = true; page = 0; mainSel = 0; paused = false; Sound::playClick(false); } return; }
         }
     }
     void nxGameKeys() {                                             // the buttons the game sees, from what is held (the Sammy port's layout)
@@ -1027,6 +1041,7 @@ struct App {
             for (int y = 0; y < kLevelH; y += th) for (int x = -((kSideX + tw - 1) / tw) * tw; x < kLevelW + kSideX; x += tw) {
                 SDL_Rect dd{kSideX + x, y, tw, th}; SDL_RenderCopy(ren, look.tex[bi], nullptr, &dd); }
         }
+        if (nxMotion) look.bgMotion(L.background, SDL_GetTicks() / 1000.0f, 0, SDL_Rect{0, 0, kCanvasW, kLevelH});   // (the sides too, lined up)
         SDL_Rect lv{kSideX, 0, kLevelW, kLevelH}; SDL_RenderCopy(ren, look.screen, nullptr, &lv);
         if (playing) drawLevelBox(14 - 4, 10 - 4);                  // the level box: in the screen's top left corner (14, 10), not the level's
         float s = (float)oh / kLevelH; SDL_FRect dst{(ow - kCanvasW * s) / 2, 0, kCanvasW * s, (float)oh};
@@ -1066,7 +1081,7 @@ struct App {
         else if (page == 1) { for (int l : nxCheckpoints()) { char b[40]; snprintf(b, sizeof b, l == 1 ? "Level 1  (new game)" : "Level %d", l); items.push_back(b); } }
         else for (int id : nxItems()) items.push_back(id == 0 ? "Resume" : id == 1 ? "Level List" : id == 7 ? "Level Select" : id == 8 ? "My Levels" : id == 9 ? "Return to Title"
                                         : id == 2 ? (nxSound ? "Sound:  On" : "Sound:  Off")
-                                        : id == 5 ? (nxFilter ? "Picture:  Sharp" : "Picture:  Smooth") : id == 6 ? (nxScan == 0 ? "Scanlines:  Off" : nxScan == 1 ? "Scanlines:  Light" : "Scanlines:  Strong")
+                                        : id == 5 ? (nxFilter ? "Picture:  Sharp" : "Picture:  Smooth") : id == 6 ? (nxScan == 0 ? "Scanlines:  Off" : nxScan == 1 ? "Scanlines:  Light" : "Scanlines:  Strong") : id == 10 ? (nxMotion ? "Background motion:  On" : "Background motion:  Off")
                                         : id == 3 ? "Controls" : "Restart Level");
         int n = page == 2 ? (int)ctl.size() : (int)items.size();
         const int cols = page == 1 ? std::max(1, (n + 9) / 10) : 1, rows = page == 1 ? std::min(n, 10) : n;   // (columns of 10: 101 levels make 21 checkpoints)
@@ -1114,7 +1129,8 @@ struct App {
     void drawNxTitle() {                                            // the title screen: the picture, filling the screen (16:9)
         const float k = u();
         g.clear(rgb(0x000000));
-        if (titleTex) { float s = std::min(W / 960.0f, H / 540.0f), w = 960 * s, h = 540 * s; SDL_FRect d{(W - w) / 2, (H - h) / 2, w, h}; SDL_RenderCopyF(ren, titleTex, nullptr, &d); }
+        if (titleAnim.ok) { float s = std::min(W / 960.0f, H / 540.0f), w = 960 * s, h = 540 * s; SDL_FRect d{(W - w) / 2, (H - h) / 2, w, h};
+            titleAnim.draw(SDL_GetTicks() / 1000.0f, d); }
         else { float t = g.textWidth("QUAGMIRE 3", 52 * k, true); g.text("QUAGMIRE 3", W / 2 - t / 2, H / 2 - 60 * k, 52 * k, rgb(0xD8DAE2), true);
                float t2 = g.textWidth("Press +", 20 * k); g.text("Press +", W / 2 - t2 / 2, H / 2 + 20 * k, 20 * k, rgb(0xD0D0D0)); }
         const char* hint = "-  menu";
@@ -1211,6 +1227,7 @@ struct App {
         SDL_FRect fr{fx, fy, kLevelW * fs_, kLevelH * fs_};
         look.begin();
         look.background(L.background);
+        if (switchUI && nxMotion) look.bgMotion(L.background, SDL_GetTicks() / 1000.0f, (float)kSideX, SDL_Rect{0, 0, kLevelW, kLevelH});   // (only the background moves)
         for (auto& d : L.ladders) look.ladder(d);                 // (the floors go over the ladders' ends)
         for (size_t i = 0; i < L.walls.size(); i++) {                 // walls (one a lock opens is gone once it opens)
             if (playing && (i >= sam.walls.size() || !sam.walls[i].on)) continue;
@@ -1613,7 +1630,11 @@ struct App {
     }
     void draw() {
         layout(); g.updateScale(win);
-        if (switchUI) { drawSwitch(); SDL_RenderPresent(ren); return; }
+        if (switchUI) {
+            // (Quagmire 3) the title theme on the title screen and its menus; starting a game (or leaving the title
+            // any other way) fades it slowly out
+            Sound::music(!playing && (nxMode == 0 || nxMode == 1) ? Sound::kMusicTitle : Sound::kMusicNone, 4.0f, 0.3f);
+            drawSwitch(); SDL_RenderPresent(ren); return; }
         if (playing) {                                          // just the game, on black
             buttons.clear();                                    // (no panel buttons while playing)
             g.clear(rgb(0x000000));

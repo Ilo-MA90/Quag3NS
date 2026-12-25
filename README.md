@@ -40,6 +40,24 @@ Sammy's sounds are 8-bit at 11 or 22 kHz; played at 44.1/48 kHz they are read wi
 gently filtered at just under half their own rate, as the Mac's output did, so they don't pick up a gritty buzz. The
 Switch opens its sound at its own 48 kHz stereo with a longer buffer, so the sound never runs dry between frames.
 
+## The ninja's sounds (Quagmire 3's own)
+
+The ninja has its own footsteps and calls (`src/ninja_sounds.inc`, from the recording supplied for it), on three voices
+of their own so they never cut off Sammy's sounds; each plays up to 4% higher or lower, so a pack doesn't sound like
+one. A soft step as it crouches, a call as it leaps, a thud as it lands, a call with its taunt, a footstep as each
+stride lands while it shuffles in, and a call with each kick or chop. Struck, it makes Sammy's own foe-hit sound.
+
+## Music (Quagmire 3's own)
+
+The title theme plays on the title screen and its menus. It plays through from its beginning; 2.4 s before its end
+the beginning comes in again over the end's tail (an equal-power crossfade, timed so the opening swell arrives where
+the next phrase would), so it loops without a seam. Starting a game, or leaving the title any other way, fades it out
+over 4 s; coming back to the title starts it again from the top. Sound Off silences it with everything else.
+
+Tracks are 48 kHz stereo, packed by `tools/music/encode.c` (an adaptive predictor with 4-bit corrections, about a
+quarter of the 16-bit size, 60 dB or more above the packing's own noise) into `src/music_<name>.inc`; see
+`tools/music/README.txt`.
+
 ## The level box
 
 As in Sammy (CODE 2 $3E5A), while a level is played its number and name are in a box at the top left:
@@ -389,6 +407,16 @@ further, landing on a downhill turns the fall into speed, and the **Boost item**
 Drawing floors: click for corners, drag for curves (or click a few corners and press M).
 Double-click a floor with the select tool to add a bend point, then drag it.
 
+## The ninja (enemy 26, Quagmire 3's own)
+
+A late-game enemy (drawn by the artist at game size, 20 x 40, its frames in `src/quagmire_art.inc`). It waits in its fighting stance on
+its floor. When Sammy is on that floor it crouches and leaps at him in a high arc (up to 240 px), lands low, rises
+with its palm out as a taunt, then shuffles in and kicks or chops by turns: each blow that lands takes half of
+Sammy's health (66). Touching it does nothing. One rock kills it (it crumples and flickers away). Its first setting
+is a wait before it leaps (0.1 s), so a pack comes by turns; ninjas don't land on or walk through each other.
+First met in Knight Watch (82, one), then Shadowplay (84, two), Turret Run (87, two), Launch Pad (90, three) and
+The Long Way Up (98, three). A quick player can drop a pack of three without being hit (tested).
+
 ## How the game is meant to feel
 
 - **Fair because it shows you, not because it's easy.** A new thing is shown once, plainly (a sign that names the
@@ -466,6 +494,18 @@ shown 16:9 with their background continued at the sides, as the Sammy port does.
 trumpet fanfare (PICT 183 and snd 425, built in as `src/intro_art.inc` by `tools/make_intro.py`): 50 ticks fading in,
 200 held, 50 fading out; any button skips ahead to the fade.
 
+**The title screen** is gently animated (`src/title_anim.h`, its layers in `src/title_anim.inc`, made by
+`tools/title_anim`): the clouds drift, the small stars twinkle and a few drift across, the bright stars shimmer, the
+planet turns behind its ring, a soft glint crosses QUAGMIRE, the horizon breathes, mist creeps along it, now and then
+a faint ripple spreads from the figure, and Press Start pulses. It is all put together on the graphics chip each
+frame, so it costs the Switch next to nothing.
+
+**Background motion** (Switch; menu: Background motion On/Off): while a level is played the background breathes
+slowly in brightness (once in 7 s) and faint mist drifts and waves over it (`Look::bgMotion`, the mist layers in
+`src/bg_mist.inc`). Only the background moves: everything in front is drawn after it, still. The strength follows
+how bright each background is (mist 0.16-0.55, breathing 5-10%), so it reads about the same on pale and dark ones.
+`tools/bg_motion_mockup.py` made the try-out videos.
+
 **The game.** It then shows the title screen ("Sammy Awakes"). **+** (or A) starts a new game: the game's own 101
 levels (the `campaign` folder, numbered 001-101, inside the .nro) in order, keeping lives and score from level to level.
 As in the Quagmire and Sammy ports, every 5th level (1, 6, 11 ... 96) is a checkpoint: the furthest level reached is
@@ -496,6 +536,11 @@ back from the graphics chip.
 - `src/gfx.*` drawing (lines, shapes, text); `src/font_atlas.inc` is Liberation Sans (SIL Open Font License)
 - `src/selftest.cpp` the self-test
 - `src/sound.cpp` Sammy's sounds (two voices, as in Sammy), and the first Quagmire's fanfare (`src/intro_art.inc`)
+  and the Start sound (`src/start_sound.inc`: Sammy's teleporter beam slowed to 75% in a soft stereo reverb, the lows
+  and around 1 kHz filtered, quiet), played when a game starts from the title screen or Level Select
+  and the menu's click (`src/ui_click.inc`: the pad creature's click, higher and lighter): on opening the menu and
+  moving in it, and a slightly lower one on choosing; Return to Title from a game plays Sammy's poison sting (409) instead.
+  Game over plays the first Quagmire's witch laugh, with the lightest delay and reverb (`src/gameover_sound.inc`), in place of Sammy's 452
 - `src/original.cpp` a level as calls to Sammy's own level-building routines (used for the side-by-side checks), and
   the list of things in a level that Sammy can't have (the editor's "As in Sammy?")
 - `levels/` sample levels; `tools/make_samples.py` writes them

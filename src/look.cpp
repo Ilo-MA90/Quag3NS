@@ -1,5 +1,7 @@
 // Sammy's art and where each piece goes, as measured in the original game (see tools/make_sammy_art.py).
 #include "look.h"
+#include "qoi.h"
+#include "bg_mist.inc"
 #include <algorithm>
 #include <cstdio>
 #include <cmath>
@@ -41,7 +43,14 @@ bool Look::init(SDL_Renderer* ren) {
         SDL_UpdateTexture(tex[k], nullptr, b.rgb, b.w * 3);
         SDL_SetTextureScaleMode(tex[k], SDL_ScaleModeNearest);
         tw[k] = b.w; th[k] = b.h;
+        double sum = 0; for (int p = 0; p < b.w * b.h; p++) { const unsigned char* c = (const unsigned char*)b.rgb + p * 3; sum += 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; }
+        bgLum[k] = (float)(sum / (b.w * (double)b.h) / 255.0);
     }
+    { const unsigned char* m[2] = {kMistA, kMistB}; unsigned ml[2] = {(unsigned)sizeof kMistA, (unsigned)sizeof kMistB};
+      for (int i = 0; i < 2; i++) { int w, h; std::vector<Uint8> px;
+          if (!qoiDecode(m[i], ml[i], w, h, px)) continue;
+          mistTex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
+          if (mistTex[i]) { SDL_UpdateTexture(mistTex[i], nullptr, px.data(), w * 4); SDL_SetTextureBlendMode(mistTex[i], SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(mistTex[i], SDL_ScaleModeLinear); } } }
     for (int j = 0; j < kArtSheetCount + kQuagArtCount; j++) {     // Sammy's sheets, then the first Quagmire's (after the backgrounds)
         const bool q = j >= kArtSheetCount; const int i = q ? kArtSheetCount + kQ3BackgroundCount + (j - kArtSheetCount) : j;
         const ArtSheet& a = q ? kQuagArtSheets[j - kArtSheetCount] : kArtSheets[j];
@@ -49,6 +58,8 @@ bool Look::init(SDL_Renderer* ren) {
         size_t o = 0;
         for (unsigned k = 0; k + 4 < a.len && o < px.size(); k += 5)
             for (int n = 0; n < a.rle[k] && o < px.size(); n++) { px[o] = a.rle[k + 1]; px[o + 1] = a.rle[k + 2]; px[o + 2] = a.rle[k + 3]; px[o + 3] = a.rle[k + 4]; o += 4; }
+        if (!q && !std::strncmp(a.name, "bg", 2)) { double sum = 0; for (size_t p = 0; p + 3 < px.size(); p += 4) sum += 0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2];
+            bgLum[i] = (float)(sum / std::max<size_t>(1, px.size() / 4) / 255.0); }
         const std::vector<Uint8> orig = px;                        // (Sammy's own colours: the twins and the hunter are made from these)
         bool recoloured = !q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm") || !std::strcmp(a.name, "misc"));
         if (!q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm"))) sammyColours(px, a.w, 0, 0, a.w, a.h);
@@ -120,6 +131,36 @@ void Look::background(int n) {
     int i = sheet(nm);
     if (i < 0 || !tex[i]) return;
     for (int y = 0; y < kLevelH; y += th[i]) for (int x = 0; x < kLevelW; x += tw[i]) { SDL_Rect d{x, y, tw[i], th[i]}; SDL_RenderCopy(r, tex[i], nullptr, &d); }
+}
+
+// The background breathing and the mist over it (tried out on six backgrounds before it went in): the strength
+// follows how bright the background is - the mist shows least on dark ones, where it stands out most.
+void Look::bgMotion(int n, float t, float xShift, SDL_Rect clip) {
+    char nm[8]; snprintf(nm, sizeof nm, "bg%d", std::max(1, std::min(kBackgroundCount, n)));
+    int i = sheet(nm); if (i < 0) return;
+    const float lum = bgLum[i], TAU = 6.2831853f;
+    const float mistK = std::max(0.16f, std::min(0.55f, 0.10f + 0.62f * lum)), pulse = std::max(0.05f, std::min(0.10f, 0.04f + 0.08f * lum));
+    SDL_RenderSetClipRect(r, &clip);
+    // breathing: brighter and darker, once in 7 s
+    float ps = std::sin(TAU * t / 7);
+    if (ps > 0) { SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_ADD); SDL_SetRenderDrawColor(r, 255, 255, 255, (Uint8)(255 * std::min(1.0f, pulse * ps * (0.5f + lum)))); }
+    else { SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(r, 0, 0, 0, (Uint8)(255 * std::min(1.0f, pulse * -ps * 1.5f))); }
+    SDL_RenderFillRect(r, &clip);
+    // the mist: two layers drifting opposite ways, each row slid a little by a slow wave (drawn in bands of 8 rows)
+    struct M { float vx, ph, amp, k; } ms[2] = {{11.0f, 0.0f, 12.0f, 1.0f}, {-7.0f, 1.7f, 15.0f, 0.8f}};
+    for (int m = 0; m < 2; m++) {
+        SDL_Texture* mt = mistTex[m]; if (!mt) continue;
+        SDL_SetTextureAlphaMod(mt, (Uint8)(255 * std::min(1.0f, mistK * ms[m].k)));
+        for (int y = clip.y; y < clip.y + clip.h; y += 8) {
+            float wave = ms[m].amp * std::sin(TAU * (y / 140.0f) + TAU * t / 7 + ms[m].ph);
+            float u = std::fmod(clip.x + xShift + ms[m].vx * t + wave, 512.0f); if (u < 0) u += 512;
+            float v = std::fmod(y * 0.9f + 2 * std::sin(TAU * t / 14 + ms[m].ph), 256.0f); if (v < 0) v += 256;
+            for (float x = clip.x - u; x < clip.x + clip.w; x += 512) {
+                SDL_Rect s{0, (int)v, 512, 7}; SDL_FRect d{x, (float)y, 512, 8}; SDL_RenderCopyF(r, mt, &s, &d);
+            }
+        }
+    }
+    SDL_RenderSetClipRect(r, nullptr); SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 }
 
 // Sammy's thin platform: six rows of pixels - black, white, black, two of colour, black - under the walking surface.

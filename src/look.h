@@ -22,6 +22,12 @@ struct Look {
     void begin();                               // draw into the 640 x 480 picture
     void end();                                 // back to the window
     void background(int n);
+    // (Quagmire 3, the Switch) the background, gently alive: it breathes in brightness and faint mist drifts and waves
+    // over it - only the background; everything in front is drawn after, still. t in seconds; xShift: where this part
+    // of the background sits in the wider picture (so the mist lines up across it); clip: the part to draw over
+    void bgMotion(int n, float t, float xShift, SDL_Rect clip);
+    float bgLum[kTexMax] = {};                           // each background's brightness (0-1), which sets the mist's strength
+    SDL_Texture* mistTex[2] = {};
     void floor(const Floor& f);                                   // the editor's plain band (any slope)
     void floorTiles(const Floor& f, int tiles, const std::vector<std::pair<float, bool>>* traps = nullptr, Uint8 a = 255, const std::vector<bool>* seen = nullptr);   // Sammy's tiles (seen: trapdoors that show)
     void wall(const Wall& w, int tiles, Uint8 a = 255);

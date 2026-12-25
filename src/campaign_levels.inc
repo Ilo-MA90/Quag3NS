@@ -1370,6 +1370,7 @@ enemy 19 300 332 left 1 1
 enemy 19 200 202 right 1 1
 item ammo5 150 367
 item ammo5 500 237
+enemy 26 470 200 right 0 0
 )Q3L"},
   {"083", R"Q3L(quagmire3-level 1
 name Hopscotch
@@ -1400,6 +1401,8 @@ enemy 23 300 340 left 2 7
 enemy 23 300 210 right 2 5
 item ammo5 150 367
 item ammo5 450 237
+enemy 26 410 330 left 8 0
+enemy 26 250 200 right 0 0
 )Q3L"},
   {"085", R"Q3L(quagmire3-level 1
 name Castle Keep
@@ -1447,6 +1450,8 @@ enemy 20 280 280 left 5 0
 enemy 20 540 160 left 5 0
 item ammo5 150 367
 item ammo5 400 367
+enemy 26 240 200 right 0 0
+enemy 26 140 200 right 6 0
 )Q3L"},
   {"088", R"Q3L(quagmire3-level 1
 name Bombs Away
@@ -1494,6 +1499,9 @@ enemy 11 580 218 left 2 2
 item ammo5 150 367
 item ammo5 250 367
 item fullhealth 500 363
+enemy 26 470 330 left 4 0
+enemy 26 530 330 left 10 0
+enemy 26 582 330 left 16 0
 )Q3L"},
   {"091", R"Q3L(quagmire3-level 1
 name Everything Must Go
@@ -1666,6 +1674,9 @@ enemy 1 200 200 right 1 20
 item fuel 350 115.5
 item fuel 600 115.5
 item ammo5 200 387
+enemy 26 510 350 left 0 0
+enemy 26 582 350 left 8 0
+enemy 26 220 170 left 0 0
 )Q3L"},
   {"099", R"Q3L(quagmire3-level 1
 name The Twins' Last Stand

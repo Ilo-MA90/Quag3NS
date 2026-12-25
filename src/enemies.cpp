@@ -41,6 +41,7 @@ const EnemyInfo kEnemyTypes[] = {
     {30, "Red twin",        "robot", 187, 49, 17, 44,   0,   0, "",                "",                 -44, 12, 44, true,  true,  "Quagmire 3's own: a red Sammy that moves as your mirror image; only a zapper beam beats it"},
     {32, "White twin",      "robot", 187, 49, 17, 44,   1,   0, "right answer (1-4)", "",              -44, 12, 44, true,  true,  "Quagmire 3's own: bars the way. Q facing him asks his question; right, he dies; wrong, he shoots (one hit kills)"},
     {31, "Blue hunter",     "robot", 187, 49, 17, 44,   0,   0, "hesitation (0.1 s)", "aim wobble (0-10)", -44, 12, 44, true,  true,  "Quagmire 3's own: a blue Sammy that hunts you down; only zappers and mines stop it"},
+    {26, "Ninja",           "ninja",   0,   0, 20, 40,   0,   0, "wait before leaping (0.1 s)", "",                 -40, 20, 40, true,  true,  "Quagmire 3's own: leaps in, poses, then kicks and chops (half your health a hit); one rock kills it"},
     {10, "Crusher",         "crusher", 0,   3, 17,  6,   3,   0, "hums before striking", "",            6, 17,  6, true,  true,  "from the first Quagmire: hangs under a floor, hums, then drives down to the floor below and back"},
     { 4, "Electric beam",   "pic146",  0,   0, 69, 46, 150,   3, "beam length",     "pylon style (1-3)", -47, 11, 46, true,  true,  "a beam between two posts switches on and off"},
 };
@@ -102,6 +103,7 @@ bool Foe::visible() const {                    // CODE 3 $1892: which records ge
     if (type == 11 && st != 5) return false;
     if (type == 13 && wC < 5) return false;
     if (type == 16 && st == 1) return false;
+    if (type == 26 && st == 510 && (w2E / 2) % 2) return false;   // (a struck ninja flickers)
     return true;
 }
 
@@ -1503,6 +1505,90 @@ static void crusher(Foe& f, FoeWorld& w) {
     }
 }
 
+// ---------- the ninja: Quagmire 3's own (not in Sammy or Quagmire). Its sheet has 8 frames facing right (cells 20 x 40,
+// drawn by the artist at that size; its middle at x 10, its feet on the cell's bottom), the same 8 facing left below: 0 stance, 1 ready, 2 step, 3 leap,
+// 4 low crouch, 5 kick, 6 palm strike, 7 stance. It waits in its stance on its floor; when Sammy is on that floor it
+// crouches and leaps at him in a high arc, lands low, rises with its palm out (a taunt), then shuffles in and kicks or
+// chops - each landing blow takes half of Sammy's health. Touching it does nothing. A rock kills it.
+// (w30: where its head is, x; q.l: its leap's speed across, x10 (q.b: what is left over); q.t: its height above the
+// floor, x10; q.r: its speed up, x100; w2E: ticks in this state; w32: blows so far, whether this blow has landed (bit 8))
+// Its sounds are its own (sound.cpp): 470-473 footsteps, 474 landing, 475 the taunt's call, 476 the leap's, 477 the
+// kick's, 478 the chop's. Struck, it makes Sammy's own sound for a foe hit (402).
+enum { kNinStep = 470, kNinLand = 474, kNinTaunt = 475, kNinLeap = 476, kNinKick = 477, kNinChop = 478 };
+static const int kNinjaW = 20, kNinjaH = 40, kNinjaReach = 18, kNinjaBlow = 66;
+static void ninjaFrame(Foe& f, int n) { int row = f.face ? 0 : 1; f.f = mkRect(n * kNinjaW, row * kNinjaH, n * kNinjaW + kNinjaW, row * kNinjaH + kNinjaH); }
+static void ninja(Foe& f, FoeWorld& w) {
+    const Plat& pl = f.plat;
+    auto footAt = [&](float x) { float y; if (floorSurface(w, pl.floor, x, y)) return (int)std::lround(y); return (int)pl.y; };
+    short fl = pl.l, fr = pl.r; if (pl.floor >= 0) floorSpan(w, pl.floor, fl, fr);
+    const int samX = (w.sam.l + w.sam.r) / 2;
+    const bool samHere = samOK(w) && w.samGround && pl.floor >= 0 && w.samFloor == pl.floor;
+    auto place = [&]() { int foot = footAt(f.w30) - f.q.t / 10; f.r = mkRect(f.w30 - kNinjaW / 2, foot - kNinjaH, f.w30 + kNinjaW / 2, foot); };
+    auto faceSammy = [&]() { if (samX > f.w30 + 2) f.face = 1; else if (samX < f.w30 - 2) f.face = 0; };
+    auto go = [&](int st) { f.st = (short)st; f.w2E = 0; };
+    f.w2E++;
+    if (f.st == 500) { sound(w, 402); score(w, 1000); go(510); }
+    switch (f.st) {
+    case 1: f.w30 = (short)((f.r.l + f.r.r) / 2); f.q = mkRect(0, 0, 0, 0); go(10); ninjaFrame(f, 0); break;
+    case 10:                                                    // waiting, watching
+        if (samOK(w) && std::abs(samX - f.w30) < 320) faceSammy();
+        ninjaFrame(f, (f.w2E / 24) % 2 ? 7 : 0);
+        if (samHere) go(19);
+        break;
+    case 19: faceSammy(); ninjaFrame(f, 0); if (f.w2E >= 1 + f.w6 * 3) go(20); break;   // (its first setting: a wait, so a pack comes by turns)
+    case 20:                                                    // crouches to spring
+        faceSammy(); ninjaFrame(f, 1);
+        if (f.w2E == 1) sound(w, kNinStep + 2);                 // (a soft step as it drops into the crouch)
+        if (f.w2E >= 8) {
+            int side = f.face ? -1 : 1, target = samX + side * (kNinjaReach + 6);
+            if (w.foes) for (int pass = 0; pass < 4; pass++)    // (not on top of another ninja: further out)
+                for (const Foe& o : *w.foes) if (&o != &f && o.on && o.type == 26 && o.st < 500 && std::abs(o.w30 - target) < 18) target += side * 20;
+            target = std::max(fl + 12, std::min(fr - 12, target));
+            target = std::max(f.w30 - 240, std::min(f.w30 + 240, target));   // (a leap of 240 px at most)
+            if (std::abs(target - f.w30) < 24) go(23);          // (close already: no need to leap)
+            else { const int T = 24; f.q.l = (short)((target - f.w30) * 10 / T); f.q.r = 660; f.q.t = 0; f.q.b = 0; sound(w, kNinLeap); go(21); }
+        }
+        break;
+    case 21:                                                    // the leap: a high arc (gravity 0.55 a tick)
+        ninjaFrame(f, 3);
+        { int acc = f.q.b + f.q.l; int mv = acc / 10; f.q.b = (short)(acc - mv * 10); f.w30 = (short)std::max(fl + 8, std::min(fr - 8, f.w30 + mv)); }
+        f.q.t += f.q.r / 10; f.q.r -= 55;
+        if (f.q.t <= 0 && f.w2E > 2) { f.q.t = 0; f.q.r = 0; sound(w, kNinLand); go(22); }
+        break;
+    case 22: ninjaFrame(f, 4); if (f.w2E >= 9) go(23); break; // lands low
+    case 23: faceSammy(); ninjaFrame(f, 6); if (f.w2E == 1) sound(w, kNinTaunt); if (f.w2E >= 14) go(24); break;   // rises, palm out: a taunt
+    case 24: faceSammy(); ninjaFrame(f, 0); if (f.w2E >= 6) go(30); break;
+    case 30: {                                                  // shuffles in
+        if (!samHere) { go(10); break; }
+        faceSammy();
+        int dx = samX - f.w30;
+        if (std::abs(dx) <= kNinjaReach) { go(40); break; }
+        int step = f.w2E % 2 ? 3 : 2;
+        int nx = f.w30 + (dx > 0 ? step : -step);
+        bool blocked = false;                                   // (another ninja just ahead of it, between it and Sammy: it waits its turn)
+        if (w.foes) for (const Foe& o : *w.foes) if (&o != &f && o.on && o.type == 26 && o.st < 500 && o.plat.floor == pl.floor
+                && (dx > 0 ? (o.w30 > f.w30 && o.w30 - nx < 18) : (o.w30 < f.w30 && nx - o.w30 < 18))) blocked = true;
+        if (!blocked && nx > fl + 8 && nx < fr - 8) f.w30 = (short)nx;
+        ninjaFrame(f, (f.w2E / 4) % 2 ? 2 : 0);
+        if (f.w2E % 8 == 4) sound(w, kNinStep + (f.w2E / 8) % 4);   // (a footstep as each stride lands, the four by turns)
+        break; }
+    case 40: ninjaFrame(f, 1); if (f.w2E >= 5) { f.w32 = (short)((f.w32 & 0xFF) + 1); sound(w, (f.w32 & 1) ? kNinKick : kNinChop); go(41); } break;   // winds up
+    case 41: {                                                  // the blow: a kick or a palm strike, by turns
+        ninjaFrame(f, (f.w32 & 1) ? 5 : 6);
+        QR hit = f.face ? mkRect(f.w30 + 2, f.r.b - 34, f.w30 + 22, f.r.b - 8) : mkRect(f.w30 - 22, f.r.b - 34, f.w30 - 2, f.r.b - 8);
+        if (f.w2E <= 4 && !(f.w32 & 0x100) && samOK(w) && sect(samN(w), hit)) { hurt(w, kNinjaBlow); sound(w, 400); f.w32 |= 0x100; }
+        if (f.w2E >= 7) go(42);
+        break; }
+    case 42: ninjaFrame(f, 0); if (f.w2E >= 10) go(samHere ? 30 : 10); break;   // recovers
+    case 510:                                                   // struck: crumples and flickers away
+        ninjaFrame(f, 4); f.q.t = 0;
+        if (f.w2E >= 22) killForGood(f);
+        break;
+    default: if (f.st < 1 || f.st > 510) go(10); break;
+    }
+    if (f.on) place();
+}
+
 std::vector<std::string> quizParts(const Enemy& e) {
     std::vector<std::string> v; std::string cur;
     for (char c : e.text) { if (c == '|') { v.push_back(cur); cur.clear(); } else cur += c; }
@@ -1526,6 +1612,7 @@ void stepFoe(Foe& f, FoeWorld& w) {
     case 8: spikes(f, w); break;
     case 9: mine(f, w); break;
     case 10: crusher(f, w); break;
+    case 26: ninja(f, w); break;
     case 11: launcher(f, w); break;
     case 12: spearMan(f, w); break;
     case 13: padCreature(f, w); break;
@@ -1557,6 +1644,12 @@ bool rockHitsFoe(Foe& f, const QR& rock, FoeWorld& w) {
     if (t == 14 && st != 1) return false;
     if (t == 17 && f.w6 == -100) return false;
     if (t == 9 && st >= 500) return false;
+    if (t == 26) {                                                       // (the ninja: its body, not its whole picture)
+        if (st >= 500) return false;
+        QR body = mkRect(f.w30 - 8, f.r.b - 40, f.w30 + 8, f.r.b);
+        if (!sect(body, rock)) return false;
+        f.st = 500; return true;
+    }
     QR rr = rock;
     if (t == 7) addR(rr, -4, -4, 4, 4);
     bool hit = sect(f.r, rr);
@@ -1597,7 +1690,8 @@ bool enemyPlaceTable(int t, int w6, int& a, int& b, int& c) {
     case 14: a = -43; b = 13; c = 43; return true; case 15: a = -32; b = 17; c = 32; return true;
     case 18: a = -6; b = 21; c = 6; return true;   case 19: a = -38; b = 20; c = 38; return true;
     case 22: a = -15; b = 27; c = 15; return true; case 23: a = -30; b = 31; c = 24; return true;
-    case 30: case 31: case 32: a = -44; b = 12; c = 44; return true;    // (Quagmire 3's red twin and blue hunter: Sammy's own box, standing)
+    case 30: case 31: case 32: a = -44; b = 12; c = 44; return true;
+    case 26: a = -40; b = 20; c = 40; return true;                      // (Quagmire 3's ninja)    // (Quagmire 3's red twin and blue hunter: Sammy's own box, standing)
     }
     return false;
 }
