@@ -21,6 +21,8 @@ struct Params {
     float climbDrain = 0.40f; // extra speed lost per frame on a steep climb
     float boostSec = 6.0f;    // how long the boost item holds top speed
     float coyote = 0;         // frames after rolling off a ramp lip in which a jump still counts (0: none, exactly as Sammy)
+    int pickReach = 2;        // (Quagmire 3) px either side of Sammy's box in which Q / X picks an item up. Sammy's own is
+                              // -5 (his box narrowed by 5 each side: he had to be all but exactly over it)
 };
 
 constexpr float kBase = 2.0f;        // Sammy's base rolling speed (px/frame), as measured in Sammy
@@ -49,7 +51,7 @@ struct Floor {
 // items: the boost (Quagmire 3's, with momentum on) and Sammy's own items. A Sammy item's number is its type in
 // Sammy (CODE 6 $3E54: what picking it up does); the fuel can is Sammy's 12. p is the middle of its picture.
 enum ItemType { ITEM_BOOST, ITEM_FUEL, ITEM_HEALTH, ITEM_POISON, ITEM_AMMO5, ITEM_AMMO3, ITEM_FULLHEALTH, ITEM_LIFE, ITEM_POINTS,
-                ITEM_DEADLY, ITEM_HALFSCORE, ITEM_ZEROSCORE, ITEM_INVINCIBLE, ITEM_TYPES };
+                ITEM_DEADLY, ITEM_HALFSCORE, ITEM_ZEROSCORE, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_TYPES };
 struct Item { int type = ITEM_BOOST; Vec2 p; };
 int sammyItemNo(int type);                  // Sammy's number for an item type (1-13), 0 for the boost
 const char* itemLabel(int type);            // for the editor
@@ -227,6 +229,12 @@ struct Sammy {
     int huntDelay = 0, flashT = 0, hesitate = 0, wobble = 0; unsigned huntRng = 12345;
     std::shared_ptr<struct HuntMap> hmap;  // the hunter's map of the level (built once, shared by copies)
     std::shared_ptr<struct HuntBrain> brain;   // what it is doing (its route, a move it has committed to...)
+    // (Quagmire 3) the ninja scroll: for 30 s he is the ninja, run by ninjaTick (world.cpp) in place of
+    // Sammy's own movement. nx: his middle, ny: his feet; nState: 0 on his feet, 1 crouching to spring, 2 in the air,
+    // 4 landing, 5 taunting; nStrike: ticks into a kick or chop (0: none)
+    int nPuffT = 0, nPuffX = 0, nPuffY = 0;   // a puff of smoke as he changes (frames left, where)
+    int ninjaT = 0, nState = 0, nT = 0, nFrame = 0, nLift = -1, nStrike = 0, nBlows = 0, nStep = 0, nHealth = 0, nFloor = -1;
+    float nx = 0, ny = 0, nvx = 0, nvy = 0; bool nGround = false, nUpWas = false; QR nLiftR{}; std::vector<char> nHit;
 };
 enum { PK_FLOOR, PK_LIFT, PK_WALL, PK_BAR, PK_LADDER };
 constexpr int kTwinType = 30;              // Quagmire 3's own enemy: the red twin (not in Sammy)

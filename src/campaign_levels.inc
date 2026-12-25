@@ -40,6 +40,8 @@ floor 185,360 290,360
 floor 322,360 420,360
 floor 452,372 560,372
 floor 590,372 625,372
+floor 300,250 440,250
+enemy 7 370 256 right 1 1
 item ammo5 240 357
 item points 370 353
 item health 500 365
@@ -94,6 +96,9 @@ exit 600 140
 floor 20,350 180,350
 floor 380,350 500,350
 floor 566,140 625,140
+floor 240,230 330,230
+enemy 7 285 236 right 1 1
+enemy 7 595 146 right 1 1
 lift 190 350 across narrow 1 172 390
 lift 502 350 updown wide -1 140 356
 item ammo5 440 347
@@ -133,14 +138,15 @@ background 47
 start 60 370
 exit 190 200
 floor 20,370 140,370
-floor 175,370 300,370 340,345 420,345
-floor 560,345 625,345
+floor 175,370 300,370
+floor 320,370 420,370
+floor 560,370 625,370
 floor 150,200 400,200 trap=280:seen
-lift 424 345 across narrow 1 412 568
-ladder 370 200 345
+lift 424 370 across narrow 1 412 568
+ladder 370 200 370
 enemy 22 230 355 left 1 2
-item ammo5 600 342
-item fullhealth 610 338
+item ammo5 600 367
+item fullhealth 610 363
 item points 260 193
 )Q3L"},
   {"011", R"Q3L(quagmire3-level 1
@@ -245,6 +251,8 @@ exit 590 140
 floor 20,360 200,360
 floor 260,250 400,250
 floor 460,140 625,140
+enemy 7 330 256 right 1 1
+enemy 7 545 146 right 1 1
 pad 1 160 360
 pad 1 300 250
 pad 2 370 250
@@ -756,11 +764,16 @@ name Hill Battery
 background 20
 start 60 380
 exit 600 300
-floor 20,380 140,380 230,300 300,300 390,380 470,380 560,300 625,300
+floor 20,380 525,380
+floor 200,300 320,300
+floor 500,300 625,300
+ladder 212 300 380
+ladder 512 300 380
 enemy 2 250 277 right 1 70
 enemy 2 0 357 right 1 90
 item ammo5 430 377
 item points 600 293
+item points 215 293
 )Q3L"},
   {"049", R"Q3L(quagmire3-level 1
 name Tricky Jumps
@@ -1493,12 +1506,18 @@ start 60 370
 exit 450 250
 floor 20,370 620,370
 floor 300,250 620,250
+floor 180,205 250,205
+floor 70,160 140,160
 ladder 320 250 370
 enemy 11 560 338 left 3 3
 enemy 11 580 218 left 2 2
 item ammo5 150 367
 item ammo5 250 367
 item fullhealth 500 363
+item scroll 340 243.5
+sign 380 250 1 Ninja scroll: 30 seconds. Throw to strike!
+item points 215 198
+item life 105 153
 enemy 26 470 330 left 4 0
 enemy 26 530 330 left 10 0
 enemy 26 582 330 left 16 0
@@ -1665,6 +1684,7 @@ floor 20,210 300,210
 floor 440,120 620,120
 floor 20,50 160,50
 floor 280,120 380,120
+floor 330,255 380,255
 ladder 420 300 390
 pad 1 580 300
 pad 1 60 210
@@ -1674,6 +1694,8 @@ enemy 1 200 200 right 1 20
 item fuel 350 115.5
 item fuel 600 115.5
 item ammo5 200 387
+item scroll 450 293.5
+item points 355 248
 enemy 26 510 350 left 0 0
 enemy 26 582 350 left 8 0
 enemy 26 220 170 left 0 0

@@ -40,6 +40,18 @@ Sammy's sounds are 8-bit at 11 or 22 kHz; played at 44.1/48 kHz they are read wi
 gently filtered at just under half their own rate, as the Mac's output did, so they don't pick up a gritty buzz. The
 Switch opens its sound at its own 48 kHz stereo with a longer buffer, so the sound never runs dry between frames.
 
+## The ninja scroll (Quagmire 3's own)
+
+An item (`item scroll x y`): picking it up turns Sammy into the ninja for 30 seconds, in a puff of smoke, in Sammy's
+brass, rust and red; a bar over his head empties, and he flickers in the last three seconds. He runs faster than
+Sammy and springs into a long leap (jump: about 49 px up, up to about 160 px across, steerable); the throw buttons
+kick and chop by turns, each blow hitting like a rock (whatever a rock kills, a blow kills, points as for rocks);
+Up taunts. He lands on floors, lifts and wall tops, and rides lifts. He can't climb, hang from bars, fly, teleport,
+read or pick things up; X under the exit dome leaves the level. Anything that hurts him costs the life. When the
+time is up he is Sammy again as soon as he stands on a floor. Unlike every other item, the scroll comes back when a
+life is lost. His sounds are the enemy ninja's. In the campaign: 090 (a ledge route to an extra life) and 098 (a
+shortcut over the gap, with points on the way).
+
 ## The ninja's sounds (Quagmire 3's own)
 
 The ninja has its own footsteps and calls (`src/ninja_sounds.inc`, from the recording supplied for it), on three voices

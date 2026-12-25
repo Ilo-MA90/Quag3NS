@@ -40,12 +40,12 @@ static std::string num(float v) {
     return b;
 }
 static const char* kItemNames[ITEM_TYPES] = {"boost", "fuel", "health", "poison", "ammo5", "ammo3", "fullhealth", "life", "points",
-                                             "deadly", "halfscore", "zeroscore", "invincible"};
-static const int kItemNo[ITEM_TYPES] = {0, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13};
+                                             "deadly", "halfscore", "zeroscore", "invincible", "scroll"};
+static const int kItemNo[ITEM_TYPES] = {0, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 0};
 int sammyItemNo(int type) { return type >= 0 && type < ITEM_TYPES ? kItemNo[type] : 0; }
 const char* itemLabel(int type) {
     static const char* n[ITEM_TYPES] = {"Boost", "Fuel can", "Potion: health +60", "Potion: health -45", "Ammo +5", "Ammo +3", "Potion: full health",
-                                        "Potion: extra life", "Potion: 5000 points", "Potion: deadly", "Potion: halves score", "Potion: score to 0", "Invincibility"};
+                                        "Potion: extra life", "Potion: 5000 points", "Potion: deadly", "Potion: halves score", "Potion: score to 0", "Invincibility", "Ninja scroll"};
     return type >= 0 && type < ITEM_TYPES ? n[type] : "";
 }
 const char* itemAbout(int type) {
@@ -54,6 +54,7 @@ const char* itemAbout(int type) {
     case ITEM_AMMO5: case ITEM_AMMO3: return "rocks to throw (20 at most)";
     case ITEM_INVINCIBLE: return "nothing hurts him for a while";
     case ITEM_BOOST: return "top speed for a few seconds (momentum on)";
+    case ITEM_SCROLL: return "Quagmire 3's own: he is the ninja for 30 seconds (comes back if he dies)";
     default: return sammyItemNo(type) <= 8 ? "a good potion: it looks like the other good ones, as in Sammy" : "a bad potion: it looks like the other bad ones, as in Sammy";
     }
 }
@@ -686,6 +687,8 @@ static void loseLife(const Level& L, Sammy& s) {
     s.mult = 1; s.fracX = 0; s.boost = 0;
     s.armUp = false; s.onBar = false; s.invinc = false; s.invT = 0;   // (CODE 2 $5322-$5386)
     s.quizHold = 0; s.quizFor = -1; s.quizPick = 0;
+    s.ninjaT = 0; s.nStrike = 0;                                        // (Quagmire 3) the ninja scroll comes back (no other item does)
+    for (size_t i = 0; i < L.items.size() && i < s.itemsLeft.size(); i++) if (L.items[i].type == ITEM_SCROLL) s.itemsLeft[i] = true;
     s.acidY = L.acid.on ? L.acid.start : 9999; s.acidT = 0;           // (the acid drops back and waits again)
     // the red twins start again too, zapped ones included (so the puzzle has to be solved in one life)
     for (auto& f : s.foes) if (f.type == kTwinType || f.type == kHunterType) f.killed = false;
@@ -754,7 +757,7 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
         if (!blue && !ghost && s.lockOn && s.lockT == 0 && t.lockT == 1 && t.lockBtn > 0) { s.lockT = 1; s.lockBtn = t.lockBtn; }   // he pressed a lock button
         if (!blue && !ghost && t.pickNow && t.pickItem >= 0 && !t.twinZap) {  // bent down: the item is used up, on him
             size_t q = (size_t)t.pickItem; int type = 0;
-            if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
+            if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST && L.items[q].type != ITEM_SCROLL) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
             else if (q - L.items.size() < s.drops.size()) { auto& d = s.drops[q - L.items.size()]; if (d.on) { d.on = false; type = d.type; } }
             if (type == 2 || type == 9) { t.twinZap = true; t.health = 0; t.stunT = 0; s.sounds.push_back(409); }   // poison / the deadly bottle: he dies
             else if (type) s.sounds.push_back(412);                 // anything else does nothing for him: it's just gone
@@ -842,6 +845,113 @@ static void twinRocks(const Level& L, Sammy& s) {
         }
 }
 
+
+// ---------- (Quagmire 3) the ninja scroll: Sammy as the ninja for 30 seconds ----------
+// He runs faster than Sammy, crouches and springs into a long leap (about 50 px up, up to 160 px across), and kicks
+// and chops with the throw buttons: each blow is a rock's hit to whatever it reaches. Anything that hurts him costs
+// the life. He can't climb, hang from bars, fly, teleport, read or pick things up; X under the exit dome leaves.
+enum { kNinjaTicks = 900 };
+static void ninjaStart(Sammy& s) {
+    rotorOff(s); s.runfold = false; s.rsub = 0; s.rst = 0;
+    s.armUp = false; s.onBar = false; s.armT = 0;
+    s.ninjaT = kNinjaTicks; s.nx = (s.r.l + s.r.r) / 2.0f; s.ny = s.r.b; s.nvx = s.nvy = 0; s.nGround = s.onPlat; s.nFloor = s.onPlat ? s.plat : -1;
+    s.nState = s.nGround ? 0 : 2; s.nT = 0; s.nStrike = 0; s.nLift = -1; s.nHealth = s.health; s.st = 0; s.sub = 1;
+    s.sounds.push_back(398); s.nPuffT = 18; s.nPuffX = (int)s.nx; s.nPuffY = (int)s.ny - 20;
+}
+static void ninjaEnd(const Level& L, Sammy& s) {                           // a puff of smoke: Sammy again, standing where he was
+    s.ninjaT = 0; s.sounds.push_back(398); s.nPuffT = 18; s.nPuffX = (int)s.nx; s.nPuffY = (int)s.ny - 20;
+    placeSammy(L, s, Vec2{s.nx, s.ny});
+    if (s.onPlat) { s.st = 0; s.sub = 1; s.r.t = (short)(s.r.b - 44); s.fr = mkRect(78, 49, 90, 93); }
+    s.face = s.nvx < -0.1f ? 0 : s.nvx > 0.1f ? 1 : s.face; s.pr = s.r;
+}
+static void ninjaTick(const Level& L, Sammy& s, const Input& in) {
+    const bool jump = s.qJump, fire = s.qFire, act = s.qRotor; s.qJump = s.qFire = s.qRotor = s.qHat = false;
+    if (s.health < s.nHealth) {                                              // hurt by anything: the life is lost
+        if (s.ny > 470) { s.lifeLost = true; s.ninjaT = 0; return; }
+        ninjaEnd(L, s); s.health = 0; return;                                // (Sammy, at 0 health, falls down dead)
+    }
+    if (s.nGround && s.nLift >= 0 && s.nLift < (int)s.lifts.size()) {     // riding a lift: carried with it
+        const QR& r = s.lifts[s.nLift].r; s.nx += r.l - s.nLiftR.l; s.ny = r.t; s.nLiftR = r;
+    }
+    if (--s.ninjaT <= 0) {                                                   // the 30 seconds are up (on his feet, on a floor)
+        if (s.nGround && s.nLift < 0 && s.nStrike == 0) { ninjaEnd(L, s); return; }
+        s.ninjaT = 1;
+    }
+    if (s.ninjaT <= 90 && s.ninjaT % 30 == 0) s.sounds.push_back(434);    // (the last three seconds tick away)
+    const int want = (in.right ? 1 : 0) - (in.left ? 1 : 0);
+    auto box = [&](float x, float y) { return mkRect((int)std::lround(x) - 8, (int)std::lround(y) - 40, (int)std::lround(x) + 8, (int)std::lround(y)); };
+    auto blocked = [&](float x, float y) {
+        QR b = box(x, y); b.b -= 2;
+        for (auto& wl : s.walls) if (wl.on && sectT(b, mkRect(wl.x, wl.top, wl.x + 8, wl.bot))) return true;
+        return x < 8 || x > 632;
+    };
+    // the keys
+    if (s.nStrike == 0 && fire) { s.nStrike = 1; s.nBlows++; s.nHit.assign(s.foes.size(), 0); }
+    if (s.nGround && s.nStrike == 0) {
+        if (s.nState == 0 && jump) { s.nState = 1; s.nT = 0; s.sounds.push_back(472); }
+        else if (s.nState == 0 && act && L.hasExit() && sectT(mkRect((int)s.nx - 3, (int)s.ny - 60, (int)s.nx + 3, (int)s.ny), teleporterBox(L, L.exit))) {   // leaves by the exit, as Sammy
+            ninjaEnd(L, s); s.st = 50; s.sub = 1; s.termIdx = 0; s.jt = 2; return;
+        }
+        else if (s.nState == 0 && in.up && !s.nUpWas) { s.nState = 5; s.nT = 0; s.sounds.push_back(475); }
+    }
+    s.nUpWas = in.up;
+    s.nT++;
+    // moving
+    float tx = 0;
+    if (s.nGround) {
+        if (s.nState == 1) {                                                 // the spring
+            if (s.nT >= 3) { s.nvy = -7.6f; s.nvx = want ? want * 6.0f : s.nvx * 0.5f; s.nGround = false; s.nLift = -1; s.nFloor = -1; s.nState = 2; s.sounds.push_back(476); }
+        } else if (s.nState == 4) { if (s.nT >= 4) s.nState = 0; }
+        else if (s.nState == 5) { if (s.nT >= 12) s.nState = 0; }
+        if (s.nState == 0 && s.nStrike == 0) tx = want * 5.0f;
+        s.nvx += std::max(-1.5f, std::min(1.5f, tx - s.nvx));
+        float x = s.nx + s.nvx; if (blocked(x, s.ny)) { x = s.nx; s.nvx = 0; }
+        // still on something?
+        bool on = false; float y = s.ny;
+        if (s.nLift >= 0) { const QR& r = s.lifts[s.nLift].r; on = x >= r.l - 2 && x <= r.r + 2; y = r.t; }
+        else for (auto& p : s.plats) if (p.on && p.floor >= 0 && x >= p.x1 && x <= p.x2 && std::fabs(p.yAt(x) - s.ny) <= 6) { on = true; y = p.yAt(x); s.nFloor = p.floor; break; }
+        s.nx = x;
+        if (on) s.ny = y; else { s.nGround = false; s.nvy = 0; s.nState = 2; s.nLift = -1; s.nFloor = -1; }
+        if (s.nGround && s.nState == 0 && std::fabs(s.nvx) > 0.5f && ++s.nStep % 8 == 4) s.sounds.push_back(470 + (s.nStep / 8) % 4);
+    } else {
+        { tx = want * 6.0f; s.nvx += std::max(-0.5f, std::min(0.5f, tx - s.nvx)); }
+        s.nvy = std::min(9.0f, s.nvy + 0.55f);
+        float x = s.nx + s.nvx, y = s.ny + s.nvy;
+        if (blocked(x, y)) { x = s.nx; s.nvx = 0; }
+        if (s.nvy >= 0) {                                                    // lands on the first floor or lift he comes down on
+            float best = 1e9f; int bf = -1, bl = -1;
+            for (auto& p : s.plats) if (p.on && p.floor >= 0 && x >= p.x1 && x <= p.x2) { float py = p.yAt(x); if (s.ny <= py + 0.5f && y >= py && py < best) { best = py; bf = p.floor; bl = -1; } }
+            for (size_t i = 0; i < s.lifts.size(); i++) { const QR& r = s.lifts[i].r; if (s.lifts[i].on && x >= r.l && x <= r.r && s.ny <= r.t + 0.5f && y >= r.t && r.t < best) { best = r.t; bl = (int)i; bf = -1; } }
+            for (auto& wl : s.walls) if (wl.on && x >= wl.x - 2 && x <= wl.x + 10 && s.ny <= wl.top + 0.5f && y >= wl.top && wl.top < best) { best = wl.top; bf = -1; bl = -1; }
+            if (best < 1e8f) { y = best; s.nGround = true; s.nvy = 0; s.nState = 4; s.nT = 0; s.nFloor = bf; s.nLift = bl; if (bl >= 0) s.nLiftR = s.lifts[bl].r; s.nvx *= 0.4f; s.sounds.push_back(474); }
+        }
+        s.nx = x; s.ny = y;
+        if (s.ny > 520) { s.lifeLost = true; s.ninjaT = 0; return; }       // off the bottom of the screen
+    }
+    if (want) s.face = want > 0 ? 1 : 0;
+    // the blow: winds up (2 ticks), reaches (4), recovers (3)
+    if (s.nStrike > 0) {
+        if (s.nStrike == 3) s.sounds.push_back((s.nBlows & 1) ? 477 : 478);
+        if (s.nStrike >= 3 && s.nStrike <= 6) {
+            int cx = (int)std::lround(s.nx), b = (int)std::lround(s.ny);
+            QR hit = s.face ? mkRect(cx - 6, b - 36, cx + 26, b - 4) : mkRect(cx - 26, b - 36, cx + 6, b - 4);   // (from his own middle out)
+            std::vector<RockView> none;
+            FoeWorld w; w.score = &s.score; w.health = &s.health; w.samInvinc = s.invAtTick; w.rocks = &none; w.rng = s.rng;
+            for (size_t i = 0; i < s.foes.size(); i++) if (i < s.nHit.size() && !s.nHit[i] && rockHitsFoe(s.foes[i], hit, w)) { s.nHit[i] = 1; s.events |= EV_SHOT_HIT; }
+            s.rng = w.rng;
+        }
+        if (++s.nStrike > 9) s.nStrike = 0;
+    }
+    // his picture: 0 stand, 1 crouch, 2 stride, 3 leap, 4 land, 5 kick, 6 palm
+    if (s.nStrike > 0) s.nFrame = s.nStrike <= 2 ? (s.nGround ? 1 : 3) : s.nStrike <= 6 ? ((s.nBlows & 1) ? 5 : 6) : (s.nGround ? 0 : 3);
+    else if (!s.nGround) s.nFrame = 3;
+    else if (s.nState == 1 || s.nState == 4) s.nFrame = s.nState == 1 ? 1 : 4;
+    else if (s.nState == 5) s.nFrame = 6;
+    else s.nFrame = std::fabs(s.nvx) > 0.5f ? ((s.nStep / 4) % 2 ? 2 : 0) : 0;
+    // what the rest of the game sees: his box, his floor, standing
+    s.r = box(s.nx, s.ny); s.onPlat = s.nGround && s.nLift < 0; s.plat = s.nFloor; s.onLift = false; s.st = 0;
+    s.nHealth = s.health;
+}
 void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
     s.events = 0;
     if (s.won || s.dead) return;
@@ -877,7 +987,8 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
         for (auto& t : s.twins) if (t.twinKind == 2 && !t.twinZap && t.st == 0 && t.onPlat && t.quizShoot == 0) {
             s.ghosts.push_back(t.r); s.ghostIdx.push_back(t.twinIdx); s.ghostFloor.push_back(t.plat); }
         if (s.quizHold > 0) s.quizHold--;
-        sammyTick(L, s, P, in);                                         // Sammy moves 30 times a second (sammy.cpp)
+        if (s.ninjaT > 0) ninjaTick(L, s, in);                           // (Quagmire 3: the ninja scroll)
+        else sammyTick(L, s, P, in);                                    // Sammy moves 30 times a second (sammy.cpp)
         if (s.teleportNow) {                                            // beamed away (CODE 2 $4FAA)
             int k = s.termIdx - (L.hasExit() ? 1 : 0);
             if (k < 0) { s.won = true; s.events |= EV_GOAL; return; } // the exit: on to the next level
@@ -901,6 +1012,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
                 if (k < s.itemsLeft.size() && s.itemsLeft[k]) {
                     s.itemsLeft[k] = false; s.events |= EV_PICKUP;
                     if (L.items[k].type == ITEM_BOOST) s.boost = (int)std::lround(P.boostSec * 60);
+                    else if (L.items[k].type == ITEM_SCROLL) ninjaStart(s);        // (Quagmire 3: the ninja scroll)
                     else pickUp(s, sammyItemNo(L.items[k].type));            // (Sammy's own items, as he has them)
                 }
             } else if (k - L.items.size() < s.drops.size()) {
@@ -930,6 +1042,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
         }                                                    // the code lock (CODE 3 $0286)
     }
     s.rotorT2 = s.rotor ? s.rotorT2 + 1 : 0;
+    if (s.nPuffT > 0) s.nPuffT--;
 
     if (!s.won) { if (s.health < healthBefore) { s.hurtT = 8; s.events |= EV_HURT; } else if (s.hurtT > 0) s.hurtT--; }
     s.trail.push_back({s.x, s.y});

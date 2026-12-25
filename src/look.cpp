@@ -326,6 +326,7 @@ bool Look::itemPicture(int n, int& sh, QR& src) const {
     return false;
 }
 void Look::item(const Item& it, Uint8 a) {
+    if (it.type == ITEM_SCROLL) { QR b = itemBox(it); piece(sheet("scroll"), mkRect(0, 0, 7, 13), mkRect(b.l, b.b - 13, b.l + 7, b.b), a); return; }   // (Quagmire 3)
     int n = sammyItemNo(it.type); if (!n) n = 13;                   // (the boost: Sammy's potion bottle, for now)
     int sh; QR src; if (!itemPicture(n, sh, src)) return;
     QR b = itemBox(it); piece(sh, src, mkRect(b.l, b.b - (src.b - src.t), b.l + (src.r - src.l), b.b), a);
@@ -333,6 +334,7 @@ void Look::item(const Item& it, Uint8 a) {
 void Look::itemIcon(int type, float x, float y, float w, float h) {
     int n = sammyItemNo(type); if (!n) n = 13;
     int sh; QR src; if (!itemPicture(n, sh, src) || sh < 0) return;
+    if (type == ITEM_SCROLL) { sh = sheet("scroll"); src = mkRect(0, 0, 7, 13); if (sh < 0) return; }
     float sw = (float)(src.r - src.l), shh = (float)(src.b - src.t), k = std::floor(std::min(3.0f, std::min(w / sw, h / shh)));
     if (k < 1) k = 1;
     SDL_Rect s{src.l, src.t, (int)sw, (int)shh}; SDL_FRect d{x + (w - sw * k) / 2, y + (h - shh * k) / 2, sw * k, shh * k};
@@ -370,6 +372,24 @@ void Look::tint(int mode) {                                         // every she
 }
 void Look::sammy(const Sammy& s, Uint8 a) {
     if (s.dead) return;
+    if (s.nPuffT > 0) {                                            // (Quagmire 3) the ninja scroll's puff of smoke, as he changes
+        SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+        int k = 18 - s.nPuffT; float sp = 1 + k / 10.0f; Uint8 al = (Uint8)(a * 0.62f * s.nPuffT / 18);
+        static const int P[5][2] = {{0, 0}, {-7, 4}, {7, 4}, {-4, -7}, {5, -6}};
+        for (auto& q : P) { int rad = 3 + k; SDL_SetRenderDrawColor(r, 220, 220, 228, al);
+            SDL_Rect b{(int)(s.nPuffX + q[0] * sp) - rad, (int)(s.nPuffY + q[1] * sp) - rad, rad * 2, rad * 2}; SDL_RenderFillRect(r, &b); }
+    }
+    if (s.ninjaT > 0) {                                            // (Quagmire 3) the ninja scroll: he is the ninja, in Sammy's colours
+        int sh = sheet("ninjap"); if (sh < 0 || !tex[sh]) return;
+        if (s.ninjaT < 90 && (s.ninjaT / 4) % 2) a = (Uint8)(a / 2);   // (his last three seconds: he flickers)
+        int cx = (int)std::lround(s.nx), b = (int)std::lround(s.ny);
+        SDL_Rect src{s.nFrame * 20, s.face ? 0 : 40, 20, 40}, dst{cx - 10, b - 40, 20, 40};
+        SDL_SetTextureAlphaMod(tex[sh], a); SDL_RenderCopy(r, tex[sh], &src, &dst); SDL_SetTextureAlphaMod(tex[sh], 255);
+        SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);        // his time: a bar over his head that empties
+        SDL_SetRenderDrawColor(r, 0, 0, 0, (Uint8)(a * 0.7f)); SDL_Rect bk{cx - 11, b - 47, 22, 4}; SDL_RenderFillRect(r, &bk);
+        SDL_SetRenderDrawColor(r, 170, 110, 240, a); SDL_Rect bar{cx - 10, b - 46, std::max(1, 20 * s.ninjaT / 900), 2}; SDL_RenderFillRect(r, &bar);
+        return;
+    }
     if (s.hurtT > 0 && (s.t / 3) % 2) a = (Uint8)(a / 2);         // being hurt: flickers
     // Sammy's picture drawn into his box (stretched if they differ, as CopyMask does)
     // (the original draws left-facing pictures from a mirrored copy of the whole sheet, so it is the same picture flipped)

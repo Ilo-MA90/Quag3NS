@@ -122,7 +122,7 @@ OrigLevel buildOrig(const Level& L, int lvl) {
     int ni = 0;
     for (size_t i = 0; i < L.items.size(); i++) {
         const Item& it = L.items[i]; int n = sammyItemNo(it.type);
-        if (!n) { problem("a boost item (Sammy has none)"); continue; }
+        if (!n) { problem(it.type == ITEM_SCROLL ? "a ninja scroll (Quagmire 3's own)" : "a boost item (Sammy has none)"); continue; }
         QR b = itemBox(it);
         int p = -1; for (int q = 1; q <= 8 && p < 0; q++) if (py[q] == b.b && px1[q] <= b.l + (b.r - b.l) / 2 && b.l + (b.r - b.l) / 2 <= px2[q]) p = q;
         if (p < 0) { problem(std::string(itemLabel(it.type)) + " not sitting on a floor"); continue; }

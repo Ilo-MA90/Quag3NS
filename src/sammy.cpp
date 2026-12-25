@@ -295,6 +295,7 @@ static int rollStep(Sammy& s) {                                  // Sammy's 4 px
 
 // Quagmire 3: the point in Sammy's arc that matches leaving the floor at its angle and speed (7 = level: dy 0)
 static bool gMomentum = false;                                   // (set each tick from the settings)
+static int gPickReach = 2;                                        // (Params::pickReach, for keyExtra)
 static int launchJt(const Level& L, const Sammy& s) {
     if (!gMomentum) return 7;                                    // momentum off: every jump starts as in Sammy
     float uy = slopeAt(L, s), tn = uy / std::sqrt(std::max(0.05f, 1 - uy * uy));
@@ -818,8 +819,9 @@ static void keyExtra(Sammy& s, int mode = 0) {                    // CODE 2 $712
     }
     // standing over an item: bend down and pick it up
     if (!done && s.st == 0) {
+        QR pz = mkRect(s.r.l - gPickReach, s.r.b - 60, s.r.r + gPickReach, s.r.b);   // (Quagmire 3: a little wider than Sammy's own)
         for (size_t i = 0; i < s.pickable.size() && !done; i++)
-            if (s.pickable[i].r > s.pickable[i].l && sect(s.pickable[i], zone)) { s.st = 45; s.sub = 1; s.pickItem = (int)i; done = true; }
+            if (s.pickable[i].r > s.pickable[i].l && sect(s.pickable[i], pz)) { s.st = 45; s.sub = 1; s.pickItem = (int)i; done = true; }
     }
     }
 rotorKey:
@@ -905,7 +907,7 @@ static void statusBar(Sammy& s) {
 static void syncOld(Sammy& s);
 // one of Sammy's ticks (30 a second), in the original's order (CODE 5 $6B96)
 void sammyTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
-    gMomentum = P.momentum;
+    gMomentum = P.momentum; gPickReach = P.pickReach;
     s.shotPower = in.power;
     s.pr = s.r;                                                   // where he was last drawn
     s.throwNow = false; s.lifeLost = false; s.pickNow = false; s.teleportNow = false; s.stackJunk = false;

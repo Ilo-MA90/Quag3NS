@@ -87,8 +87,8 @@ struct App {
     int enemyType = 3;                                     // enemy the Enemies tool places
     int itemType = ITEM_HEALTH;                            // item the Items tool places
     static constexpr int kItemPalette[] = {ITEM_HEALTH, ITEM_FULLHEALTH, ITEM_LIFE, ITEM_POINTS, ITEM_POISON, ITEM_DEADLY, ITEM_HALFSCORE,
-                                           ITEM_ZEROSCORE, ITEM_AMMO5, ITEM_AMMO3, ITEM_FUEL, ITEM_INVINCIBLE};
-    static constexpr int kItemPaletteN = 12;
+                                           ITEM_ZEROSCORE, ITEM_AMMO5, ITEM_AMMO3, ITEM_FUEL, ITEM_INVINCIBLE, ITEM_SCROLL};
+    static constexpr int kItemPaletteN = 13;
     Uint32 lastClickT = 0; float lastClickX = -99, lastClickY = -99;
     bool renaming = false; std::string nameEdit; int signEdit = -1;   // signEdit: the sign whose message is being typed
     int quizEdit = -1, quizStep = 0; std::vector<std::string> quizDraft;   // a white twin's question being typed: which one, which part
@@ -710,14 +710,16 @@ struct App {
                 if (k == SDLK_UP || k == SDLK_w) quizMove(-1);
                 else if (k == SDLK_DOWN || k == SDLK_s) quizMove(1);
                 else if (!repeat && (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE || k == SDLK_q)) { quizAnswer(); signKey = k; }
+                return;
             }
-            return;
-        }
-        if (playing && sam.signNow >= 0) {                                  // a sign's message is up: any key goes on
-            if (down && !repeat) { sam.signNow = -1; signKey = k; }        // (that press is the message's: the game doesn't see
+        }                                                                   // (a key let go still lets go: below)
+        else if (playing && sam.signNow >= 0 && down) {                     // a sign's message is up: any key goes on
+            if (!repeat) { sam.signNow = -1; signKey = k; }                // (that press is the message's: the game doesn't see
             return;                                                         //  that key until it is let go, as in Sammy)
         }
-        if (signKey && k == signKey) { if (!down) signKey = 0; return; }
+        // (Quagmire 3) a key let go while a message was up still counts as let go: before, it was lost, and the game
+        // went on thinking it held (Q held: he read the sign again and again; a direction: he stood pushing)
+        if (signKey && k == signKey) { if (down) return; signKey = 0; }
         if (playing) {
             bool* h = nullptr;
             if (k == SDLK_a || k == SDLK_LEFT) h = &held.left;              // Sammy's own default keys: A D S W, Space, Q
@@ -820,11 +822,13 @@ struct App {
                 if (b == SDL_CONTROLLER_BUTTON_DPAD_UP) quizMove(-1);
                 else if (b == SDL_CONTROLLER_BUTTON_DPAD_DOWN) quizMove(1);
                 else if (b == SDL_CONTROLLER_BUTTON_A || b == SDL_CONTROLLER_BUTTON_B || b == SDL_CONTROLLER_BUTTON_X || b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) { quizAnswer(); signPad = b; }
+                return;
             }
-            return;
-        }
-        if (sam.signNow >= 0) { if (down) { sam.signNow = -1; signPad = b; } return; }   // a sign's message: a button goes on
-        if (b == signPad) { if (!down) signPad = 255; return; }                       // (and isn't the game's until let go)
+        }                                                                   // (a button let go still lets go: below)
+        else if (sam.signNow >= 0 && down) { sam.signNow = -1; signPad = b; return; }  // a sign's message: a button goes on
+        // (Quagmire 3) a button let go while a message was up still counts as let go: before, it was lost, and the game
+        // went on thinking it held (X held: he read the sign again and again; the d-pad: he stood pushing, shaking)
+        if (b == signPad) { if (down) return; signPad = 255; }                        // (and isn't the game's until let go)
         switch (b) {
         case SDL_CONTROLLER_BUTTON_DPAD_LEFT: held.left = down; break;
         case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: held.right = down; break;
