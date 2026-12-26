@@ -65,6 +65,7 @@ std::string Level::save() const {
     o << "name " << name << "\n";
     if (background != 1) o << "background " << background << "\n";
     if (tiles != 1) o << "tiles " << tiles << "\n";
+    if (survival) o << "survival\n";
     if (acid.on) o << "acid " << num(acid.start) << " " << num(acid.stop) << " " << acid.delay << " " << acid.speed << "\n";
     o << "start " << num(start.x) << " " << num(start.y) << "\n";
     if (hasExit()) o << "exit " << num(exit.x) << " " << num(exit.y) << "\n";
@@ -120,6 +121,7 @@ bool Level::load(const std::string& text, std::string* err) {
             std::string rest; std::getline(ls, rest); size_t b0 = rest.find_first_not_of(' '); g.text = b0 == std::string::npos ? "" : rest.substr(b0);
             for (auto& c : g.text) if (c == '|') c = '\n';
             L.signs.push_back(g);
+        } else if (key == "survival") { L.survival = true;
         } else if (key == "acid") {
             Acid a; a.on = true;
             if (!(ls >> a.start >> a.stop >> a.delay >> a.speed)) return bad("acid needs: start height, stop height, delay (seconds), speed (px a second)");
@@ -349,6 +351,7 @@ void levelObjects(const Level& L, Sammy& s) {
 static void rotorOff(Sammy& s);
 static void throwRock(Sammy& s);
 #include "hunter.inc"                                              // the blue hunter's brain
+static int gAmmoMax = 20;                                              // (Params::ammoMax, for the pick-ups)
 // ---------- Quagmire 3's red twin ----------
 // A second robot with Sammy's own movement, run with the player's keys mirrored (left for right; up, down, the aim,
 // jumping and throwing as they are). It rolls as fast as Sammy but stands up from a duck all at once, and its rocks
@@ -465,7 +468,7 @@ static void flyerTick(Sammy& s, FoeWorld& w) {
             s.flyTaken = true;
             switch (s.flyType) {
             case 1: s.lives = 4; break;
-            case 2: s.ammo = 20; s.score += 5000; break;
+            case 2: s.ammo = gAmmoMax; s.score += 5000; break;
             case 3: s.invinc = true; s.invT = 4000; s.health = kHealthMax; break;
             }
             w.sounds.push_back(431);
@@ -491,7 +494,7 @@ static void enemyTick(Sammy& s, bool present, const Params&) {
     for (auto& sh : s.shots) { RockView v; v.r = sh.r; v.dx = sh.dx; v.age = sh.age; v.on = sh.on; /* (a rock breaking up still fills its slot: the wizard still dodges it) */ rocks.push_back(v); }
     FoeWorld w;
     w.sam = sammyBox(s);
-    w.health = &s.health; w.samInvinc = s.invAtTick; w.score = &s.score; w.gas = &s.gas; w.lives = &s.lives; w.ammo = &s.ammo;
+    w.health = &s.health; w.samInvinc = s.invAtTick; w.score = &s.score; w.gas = &s.gas; w.lives = &s.lives; w.ammo = &s.ammo; w.samSlow = &s.slowT;
     w.sState = present ? s.st : 1;
     w.samGround = s.onPlat; w.samFloor = s.plat;                     // the original's own flags (enemies.h)
     w.samRotor = s.runfold; w.samLeft = s.face != 0; w.samTrack = s.onBar;
@@ -541,6 +544,7 @@ static void rocksHitEnemies(Sammy& s) {
             if (rockHitsFoe(f, s.shots[i].r, w)) { s.events |= EV_SHOT_HIT; s.shots.erase(s.shots.begin() + i); }
         }
     }
+    for (int id : w.sounds) s.sounds.push_back(id);   // (Quagmire 3: only the zombie and the angel make a sound when struck)
 }
 
 
@@ -549,8 +553,8 @@ static void pickUp(Sammy& s, int type) {                               // (CODE 
     switch (type) {
     case 1: s.health = std::min(kHealthMax, s.health + 60); s.sounds.push_back(414); break;
     case 2: s.health -= 45; s.sounds.push_back(409); break;
-    case 3: s.ammo = std::min(20, s.ammo + 5); s.sounds.push_back(412); break;
-    case 4: s.ammo = std::min(20, s.ammo + 3); s.sounds.push_back(412); break;
+    case 3: s.ammo = std::min(gAmmoMax, s.ammo + 5); s.sounds.push_back(412); break;
+    case 4: s.ammo = std::min(gAmmoMax, s.ammo + 3); s.sounds.push_back(412); break;
     case 6: s.health = kHealthMax; s.sounds.push_back(414); break;
     case 7: s.lives++; s.sounds.push_back(412); break;
     case 8: s.score += 5000; s.sounds.push_back(414); break;
@@ -820,6 +824,7 @@ static void twinRocks(const Level& L, Sammy& s) {
                     if (rockHitsFoe(f, t.shots[i].r, w)) { s.events |= EV_SHOT_HIT; t.shots.erase(t.shots.begin() + i); }
                 }
             }
+            for (int id : w.sounds) s.sounds.push_back(id);
         }
         t.trapOpen = s.trapOpen; int hp = t.health; rocksMove(L, t); t.health = hp; twinTraps(s, t);
         for (size_t i = 0; i < t.shots.size() && i < 5; i++) t.rockAge[i] = t.shots[i].age;
@@ -866,6 +871,10 @@ static void ninjaEnd(const Level& L, Sammy& s) {                           // a 
 }
 static void ninjaTick(const Level& L, Sammy& s, const Input& in) {
     const bool jump = s.qJump, fire = s.qFire, act = s.qRotor; s.qJump = s.qFire = s.qRotor = s.qHat = false;
+    if (s.health < s.nHealth && s.safeT > 0) s.health = s.nHealth;          // (Ninja El: just back, he can't be hurt)
+    if (s.health < s.nHealth && L.survival) {                                // (Ninja El: a hit, and that life is gone)
+        s.lifeLost = true; s.ninjaT = 0; s.sounds.push_back(410); s.puffs.push_back({(int)s.nx, (int)s.ny - 20, 18}); return;
+    }
     if (s.health < s.nHealth) {                                              // hurt by anything: the life is lost
         if (s.ny > 470) { s.lifeLost = true; s.ninjaT = 0; return; }
         ninjaEnd(L, s); s.health = 0; return;                                // (Sammy, at 0 health, falls down dead)
@@ -938,6 +947,7 @@ static void ninjaTick(const Level& L, Sammy& s, const Input& in) {
             std::vector<RockView> none;
             FoeWorld w; w.score = &s.score; w.health = &s.health; w.samInvinc = s.invAtTick; w.rocks = &none; w.rng = s.rng;
             for (size_t i = 0; i < s.foes.size(); i++) if (i < s.nHit.size() && !s.nHit[i] && rockHitsFoe(s.foes[i], hit, w)) { s.nHit[i] = 1; s.events |= EV_SHOT_HIT; }
+            for (int id : w.sounds) s.sounds.push_back(id);
             s.rng = w.rng;
         }
         if (++s.nStrike > 9) s.nStrike = 0;
@@ -952,7 +962,62 @@ static void ninjaTick(const Level& L, Sammy& s, const Input& in) {
     s.r = box(s.nx, s.ny); s.onPlat = s.nGround && s.nLift < 0; s.plat = s.nFloor; s.onLift = false; s.st = 0;
     s.nHealth = s.health;
 }
+
+// ---------- (Ninja El) the survival arena: he is the ninja throughout; enemies come in waves, more each time ----------
+static void survivalSpawn(const Level& L, Sammy& s) {
+    FoeWorld w; w.rng = s.rng;
+    bool bat = s.wave >= 2 && w.random(100) < 30;
+    std::vector<const Plat*> fl;
+    for (auto& p : s.plats) if (p.on && p.floor >= 0 && p.x2 - p.x1 >= 40 && (!bat || p.yAt(p.x1) < 360)) fl.push_back(&p);
+    if (fl.empty()) { s.rng = w.rng; return; }
+    float x = 0, y = 0;
+    // a ninja comes in on his floor (it fights only there), as far from him as it can; a bat under any floor above the ground
+    const Plat* mine = nullptr; for (auto* p : fl) if (p->floor == s.nFloor) mine = p;
+    for (int tries = 0; tries < 16; tries++) {
+        const Plat* p = (!bat && mine) ? mine : fl[w.random((int)fl.size()) - 1]; x = p->x1 + 13 + w.random(std::max(1, (int)(p->x2 - p->x1) - 28)); y = p->yAt(x);
+        if (std::fabs(x - s.nx) > (p == mine ? 50 : 120) || tries == 15) break;
+    }
+    Enemy e; e.type = bat ? 7 : 26; e.face = x < s.nx ? 1 : 0;
+    if (bat) { e.x = x - 7; e.y = y + 6; e.w6 = 1; e.wA = 1; } else { e.x = x - 10; e.y = y - 40; e.w6 = std::max(0, 9 - s.wave); e.wA = 0; }
+    std::vector<Plat> bars = barPlats(L); std::vector<QR> walls = wallBoxes(s);
+    s.foes.push_back(makeFoe(e, (int)(s.foes.size() % 7) + 1, s.plats, &bars, &walls));
+    s.foeBorn.resize(s.foes.size(), 0); s.foeBorn.back() = s.t;
+    s.puffs.push_back({(int)x, (int)(bat ? y + 14 : y - 20), 18}); s.sounds.push_back(398);
+    s.rng = w.rng;
+}
+static void survivalTick(const Level& L, Sammy& s) {
+    if (s.dead || s.won) return;
+    s.lifeLost = false;                                                       // (handled last tick: Sammy's own tick clears it, and his doesn't run here)
+    if (s.safeT > 0) s.safeT--;
+    if (s.ninjaT <= 0 && s.health > 0 && !s.lifeLost) {                       // (in, or back): the ninja, where the level starts
+        float x = L.start.x, y = L.start.y;
+        s.r = mkRect((int)x - 8, (int)y - 40, (int)x + 8, (int)y); s.onPlat = true; s.plat = -1;
+        for (auto& p : s.plats) if (p.on && p.floor >= 0 && x >= p.x1 && x <= p.x2 && std::fabs(p.yAt(x) - y) < 3) s.plat = p.floor;
+        ninjaStart(s); s.safeT = 60;
+        if (s.wave > 0) {                                                     // (the wave he died in starts again, cleared away)
+            for (auto& f : s.foes) if (f.on && f.visible() && f.st < 500) { s.puffs.push_back({(f.r.l + f.r.r) / 2, (f.r.t + f.r.b) / 2, 18}); f.on = false; f.r = f.p = mkRect(0, 0, 0, 0); }
+            s.spawnLeft = std::min(4 + s.wave * 2, 24); s.waveT = 60; }
+    }
+    s.ninjaT = 1 << 29;                                                       // (no time limit here)
+    // one left waiting where he isn't (a ninja fights only on his floor), or a bat that never found him: it goes, in a
+    // puff, and comes again near him
+    s.foeBorn.resize(s.foes.size(), s.t);
+    for (size_t i = 0; i < s.foes.size(); i++) { Foe& f = s.foes[i];
+        if (!f.on || !f.visible() || f.st >= 500) continue;
+        bool idle = f.type == 26 && f.st == 10 && f.w2E > 150 && s.nGround, old = f.type == 7 && s.t - s.foeBorn[i] > 600;
+        if (idle || old) { s.puffs.push_back({(f.r.l + f.r.r) / 2, (f.r.t + f.r.b) / 2, 18}); f.on = false; f.r = f.p = mkRect(0, 0, 0, 0); s.spawnLeft++; }
+    }
+    int alive = 0; for (auto& f : s.foes) if (f.on && f.visible() && f.st < 500) alive++;
+    if (s.waveT > 0) { s.waveT--; return; }
+    if (s.spawnLeft == 0 && alive == 0) {                                      // the wave is beaten: a bonus, and the next
+        if (s.wave > 0) { s.score += 500L * s.wave; s.sounds.push_back(431); }
+        s.wave++; s.spawnLeft = std::min(4 + s.wave * 2, 24); s.waveT = 75; s.spawnT = 0;
+        return;
+    }
+    if (s.spawnLeft > 0 && --s.spawnT <= 0 && alive < std::min(3 + s.wave, 8)) { survivalSpawn(L, s); s.spawnLeft--; s.spawnT = std::max(12, 45 - s.wave * 3); }
+}
 void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
+    gAmmoMax = P.ammoMax;
     s.events = 0;
     if (s.won || s.dead) return;
     Input inHeld; inHeld.aim = in0.aim;                                 // (a white twin is shooting him: his keys do nothing)
@@ -976,6 +1041,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
         s.teleporters.clear();                                          // the exit's dome first, then the pads'
         if (L.hasExit()) s.teleporters.push_back(teleporterBox(L, L.exit));
         for (auto& pd : L.pads) s.teleporters.push_back(teleporterBox(L, pd.p));
+        if (s.backOK) s.teleporters.push_back(teleporterBox(L, L.start));   // (Quagmire 3, as in Sammy: the start's dome, last)
         {   // may the mouse button throw now (CODE 5 $665E)? Not while rock 1 is in the air and the rock in the slot
             // numbered by how many are in the air has made 6 moves or fewer
             int cnt = 1; for (size_t i = 0; i < s.shots.size() && i < 5; i++) if (s.shots[i].on) cnt++;
@@ -987,11 +1053,28 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
         for (auto& t : s.twins) if (t.twinKind == 2 && !t.twinZap && t.st == 0 && t.onPlat && t.quizShoot == 0) {
             s.ghosts.push_back(t.r); s.ghostIdx.push_back(t.twinIdx); s.ghostFloor.push_back(t.plat); }
         if (s.quizHold > 0) s.quizHold--;
+        if (L.survival) survivalTick(L, s);                              // (Ninja El)
         if (s.ninjaT > 0) ninjaTick(L, s, in);                           // (Quagmire 3: the ninja scroll)
         else sammyTick(L, s, P, in);                                    // Sammy moves 30 times a second (sammy.cpp)
+        if (s.slowT > 0) {                                              // (Quagmire 3) a zombie's touch: he goes about half as far
+            s.slowT--;
+            int dx = s.r.l - s.pr.l;
+            if (s.ninjaT <= 0 && !s.onLift && dx != 0 && std::abs(dx) <= 10) {
+                float want = dx * 0.5f + s.slowCarry; int k = (int)want; s.slowCarry = want - k;
+                s.r.l += k - dx; s.r.r += k - dx; s.x = (s.r.l + s.r.r) / 2.0f;
+            }
+        } else s.slowCarry = 0;
+        if (s.signNow >= 0 && s.signNow < (int)L.signs.size() && L.signs[s.signNow].isReset()) {
+            // (Quagmire 3) the item reset button: read like a sign, but no message: every item of the level is back where
+            // it was, each in a puff (for levels that can't be finished once their items are gone)
+            for (size_t i = 0; i < L.items.size() && i < s.itemsLeft.size(); i++)
+                if (!s.itemsLeft[i]) { s.itemsLeft[i] = true; QR b = levelItemBox(L.items[i]); s.puffs.push_back({(b.l + b.r) / 2, (b.t + b.b) / 2, 18}); }
+            s.sounds.push_back(398); s.signNow = -1;
+        }
         if (s.teleportNow) {                                            // beamed away (CODE 2 $4FAA)
             int k = s.termIdx - (L.hasExit() ? 1 : 0);
             if (k < 0) { s.won = true; s.events |= EV_GOAL; return; } // the exit: on to the next level
+            if (s.backOK && k == (int)L.pads.size()) { s.won = s.wentBack = true; return; }   // the start: back a level
             if (k < (int)L.pads.size()) {
                 // a teleporter in the level: he appears under the other teleporter of the pair. Quagmire 3 moves only
                 // him: the lifts, trapdoors, lock, enemies, red twins and dropped items carry on as they were. (Sammy
@@ -1043,6 +1126,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
     }
     s.rotorT2 = s.rotor ? s.rotorT2 + 1 : 0;
     if (s.nPuffT > 0) s.nPuffT--;
+    for (auto& q : s.puffs) q.t--; s.puffs.erase(std::remove_if(s.puffs.begin(), s.puffs.end(), [](const Sammy::Puff& q) { return q.t <= 0; }), s.puffs.end());
 
     if (!s.won) { if (s.health < healthBefore) { s.hurtT = 8; s.events |= EV_HURT; } else if (s.hurtT > 0) s.hurtT--; }
     s.trail.push_back({s.x, s.y});

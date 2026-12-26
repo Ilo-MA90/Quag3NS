@@ -21,6 +21,7 @@ struct Params {
     float climbDrain = 0.40f; // extra speed lost per frame on a steep climb
     float boostSec = 6.0f;    // how long the boost item holds top speed
     float coyote = 0;         // frames after rolling off a ramp lip in which a jump still counts (0: none, exactly as Sammy)
+    int ammoMax = 20;         // (Quagmire 3) the most rocks Sammy can carry: Sammy's own is 20; the game itself sets 10
     int pickReach = 2;        // (Quagmire 3) px either side of Sammy's box in which Q / X picks an item up. Sammy's own is
                               // -5 (his box narrowed by 5 each side: he had to be all but exactly over it)
 };
@@ -80,7 +81,8 @@ struct WallRT { short x = 0, top = 0, bot = 0; bool on = true, style = true; };
 struct Bar { float l = 0, r = 0, y = 0; };
 constexpr int kMaxBars = 6;
 // a sign: Q next to it shows its message (Sammy's info terminals); it hangs 44 px above the floor at y
-struct Sign { float x = 0, y = 0; int type = 1; std::string text; };
+struct Sign { float x = 0, y = 0; int type = 1; std::string text;
+    bool isReset() const { return text == "[reset]"; } };   // (Quagmire 3) a sign whose text is [reset]: the item reset button
 constexpr int kMaxSigns = 5;
 // the code lock (Sammy has at most one a level): a row of coloured buttons over a floor. Pressing them (Q) in the right
 // order - a code of 'len' presses, each one of the first 'kinds' buttons, drawn at random each time the level starts -
@@ -106,6 +108,7 @@ struct Level {
     std::vector<Bar> bars;
     std::vector<Sign> signs;
     Lock lock;
+    bool survival = false;                  // (Ninja El) the survival arena: the ninja throughout, waves of enemies, no exit
     Acid acid;                              // (Quagmire 3) rising acid (off unless the level has it)
     int tiles = 1;                          // Sammy's platform style (tile set 1-5)
     void build();                           // floors' segments; each ladder finds its two floors
@@ -232,7 +235,16 @@ struct Sammy {
     // (Quagmire 3) the ninja scroll: for 30 s he is the ninja, run by ninjaTick (world.cpp) in place of
     // Sammy's own movement. nx: his middle, ny: his feet; nState: 0 on his feet, 1 crouching to spring, 2 in the air,
     // 4 landing, 5 taunting; nStrike: ticks into a kick or chop (0: none)
-    int nPuffT = 0, nPuffX = 0, nPuffY = 0;   // a puff of smoke as he changes (frames left, where)
+    int nPuffT = 0, nPuffX = 0, nPuffY = 0;
+    // (Ninja El) the survival arena: the wave, ticks before it starts, enemies still to come in it, ticks to the next,
+    // ticks he can't be hurt (as he comes back), and the puffs where enemies appear
+    int wave = 0, waveT = 0, spawnLeft = 0, spawnT = 0, safeT = 0;
+    struct Puff { int x, y, t; }; std::vector<Puff> puffs;
+    std::vector<int> foeBorn;                // (Ninja El) the tick each enemy came in
+    int slowT = 0; float slowCarry = 0;
+    // (Quagmire 3, as in Sammy) the start teleporter takes him back a level: allowed (not on level 1 or a checkpoint
+    // level: the app says), and taken (he went in it: like `won`, but back)
+    bool backOK = false, wentBack = false;      // (Quagmire 3) a zombie's touch: ticks he stays slowed (steps and jumps half as far)   // a puff of smoke as he changes (frames left, where)
     int ninjaT = 0, nState = 0, nT = 0, nFrame = 0, nLift = -1, nStrike = 0, nBlows = 0, nStep = 0, nHealth = 0, nFloor = -1;
     float nx = 0, ny = 0, nvx = 0, nvy = 0; bool nGround = false, nUpWas = false; QR nLiftR{}; std::vector<char> nHit;
 };

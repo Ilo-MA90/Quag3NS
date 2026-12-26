@@ -3,12 +3,15 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdlib>
+#include <vector>
 #include "sammy_sounds.inc"
 #include "intro_art.inc"
 #include "start_sound.inc"
 #include "ui_click.inc"
 #include "gameover_sound.inc"
 #include "ninja_sounds.inc"
+#include "zombie_sounds.inc"
+#include "angel_sounds.inc"
 #include <cstdint>
 // (Quagmire 3) the music: see "the music" below
 struct MusicTrack { int rate; long frames; long loopAt; const uint32_t* d; };   // (loopAt: where the start comes in again)
@@ -31,7 +34,11 @@ struct Clip { bool on = false; double pos = 0; const unsigned char* d = nullptr;
 struct UiClip { const short* d = nullptr; long n = 0; double pos = 0; } uiClip;   // (the menu's click)
 // (Quagmire 3) the ninjas' footsteps and calls (470-478): three voices of their own, so they never cut off Sammy's
 // sounds; each plays a touch higher or lower (up to 4%), so a pack of ninjas don't sound like one
-struct NClip { const short* d = nullptr; long n = 0; double pos = 0, rate = 1; bool call = false; } nclip[3];
+struct NClip { const short* d = nullptr; long n = 0; double pos = 0, rate = 1; bool call = false, angel = false; } nclip[3];
+// (Quagmire 3) the angel's singing: quiet when she is far, louder as she nears, with more echo (a feedback delay,
+// on her voice alone). The app sets the targets each frame from the nearest singing angel; they glide there.
+float angGain = 0.3f, angEcho = 0.1f, angGainT = 0.3f, angEchoT = 0.1f;
+std::vector<float> angBuf; size_t angPos = 0;
 
 const SammySound* find(int id) {
     for (int i = 0; i < kSammySoundCount; i++) if (kSammySounds[i].id == id) return &kSammySounds[i];
@@ -129,10 +136,22 @@ void mix(void*, Uint8* out8, int bytes) {
                 yr += muLaw[kStartMuLaw[k * 2 + 1]] * (1 - t) + muLaw[kStartMuLaw[k * 2 + 3]] * t;
                 startClip.pos += (double)kStartRate / devRate; }
         }
-        for (auto& c : nclip) if (c.d) {                         // the ninjas
+        float ang = 0;
+        for (auto& c : nclip) if (c.d) {                         // the ninjas, zombies, and the angel
             long k = (long)c.pos;
             if (k + 1 >= c.n) { c.d = nullptr; continue; }
-            float t = (float)(c.pos - k), v = (c.d[k] * (1 - t) + c.d[k + 1] * t) / 32768.0f; yl += v; yr += v; c.pos += c.rate;
+            float t = (float)(c.pos - k), v = (c.d[k] * (1 - t) + c.d[k + 1] * t) / 32768.0f; c.pos += c.rate;
+            if (c.angel) ang += v; else { yl += v; yr += v; }
+        }
+        {   // the angel: her voice at her gain, and the echo of it (about 0.17 s, each repeat a little apart in the two ears)
+            angGain += (angGainT - angGain) * 0.0005f; angEcho += (angEchoT - angEcho) * 0.0005f;
+            if (angBuf.empty()) angBuf.assign((size_t)(devRate * 0.4), 0.0f);
+            const size_t N = angBuf.size(), dl = (size_t)(devRate * 0.17), dr = (size_t)(devRate * 0.19);
+            float tapL = angBuf[(angPos + N - dl) % N], tapR = angBuf[(angPos + N - dr) % N];
+            float dry = ang * angGain;
+            angBuf[angPos] = dry + (tapL + tapR) * 0.5f * (0.30f + 0.35f * angEcho);   // (more echo: longer to die away)
+            angPos = (angPos + 1) % N;
+            yl += dry + tapL * angEcho; yr += dry + tapR * angEcho;
         }
         if (uiClip.d) {                                          // the menu's click
             long k = (long)uiClip.pos;
@@ -171,15 +190,16 @@ bool init() {
 }
 void play(int id) {
     const bool ifFree = (id & (1 << 16)) != 0, ifQuiet = (id & (1 << 17)) != 0; id &= 0xFFFF;
-    if (id >= 470 && id <= 478) {                                         // (Quagmire 3: a ninja's)
+    if ((id >= 470 && id <= 478) || (id >= 480 && id <= 484) || (id >= 489 && id <= 499)) {   // (Quagmire 3: a ninja's, a zombie's, the angel's)
         if (!dev) return;
-        const NinjaClip& nc = kNinjaClips[id - 470]; const bool call = id >= 475;
+        const NinjaClip& nc = id == 489 ? kAngelHitClip : id >= 490 ? kAngelClips[id - 490] : id >= 480 ? kZombieClips[id - 480] : kNinjaClips[id - 470]; const bool call = id >= 475;
         SDL_LockAudioDevice(dev);
+        if (id == 489) for (auto& c : nclip) if (c.angel) c.d = nullptr;   // (her cry cuts her singing off)
         NClip* v = nullptr;
         for (auto& c : nclip) if (!c.d) { v = &c; break; }
         if (!v) for (auto& c : nclip) if (!c.call) { v = &c; break; }      // (all busy: a footstep gives way, never a call...)
         if (!v && call) { v = &nclip[0]; for (auto& c : nclip) if (c.pos / c.n > v->pos / v->n) v = &c; }   // (...or the call nearest its end, for a call)
-        if (v) { v->d = nc.d; v->n = nc.n; v->pos = 0; v->call = call; v->rate = (double)kNinjaRate / devRate * (0.96 + 0.08 * (std::rand() % 1000) / 999.0); }
+        if (v) { v->d = nc.d; v->n = nc.n; v->pos = 0; v->call = call; v->angel = id >= 490; v->rate = (double)kNinjaRate / devRate * (id >= 489 ? 1.0 : 0.96 + 0.08 * (std::rand() % 1000) / 999.0); }   // (her singing stays in tune; her cry, 489, is heard as it is, not faded by distance)
         SDL_UnlockAudioDevice(dev);
         return;
     }
@@ -222,6 +242,11 @@ void music(int id, float fadeOut, float fadeIn) {
         }
     }
     SDL_UnlockAudioDevice(dev);
+}
+void angelVoice(float nearness) {                       // 0 (half a level off, or none singing) .. 1 (upon him)
+    nearness = std::max(0.0f, std::min(1.0f, nearness));
+    angGainT = 0.18f + 0.82f * nearness * nearness;          // (quiet far off, full close by)
+    angEchoT = 0.08f + 0.52f * nearness;                     // (and more echo the nearer she is)
 }
 void setMuted(bool m) { isMuted = m; }
 bool muted() { return isMuted; }

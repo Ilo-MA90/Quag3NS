@@ -34,18 +34,18 @@ sign 110 360 1 Rocks, points, health: stop on one and press [action] to pick it 
 name Mind the Gaps
 background 48
 start 60 360
-exit 605 372
+exit 612 372
 floor 20,360 150,360
-floor 185,360 290,360
-floor 322,360 420,360
-floor 452,372 560,372
-floor 590,372 625,372
+floor 192,360 290,360
+floor 334,360 420,360
+floor 466,372 560,372
+floor 600,372 630,372
 floor 300,250 440,250
 enemy 7 370 256 right 1 1
 item ammo5 240 357
 item points 370 353
-item health 500 365
 sign 95 360 1 Gaps? Jump them!
+enemy 7 420 256 right 1 1
 )Q3L"},
   {"004", R"Q3L(quagmire3-level 1
 name Up We Go
@@ -58,8 +58,9 @@ floor 380,150 620,150 trap=510:seen
 ladder 200 260 370
 ladder 440 150 260
 enemy 1 280 250 right 1 20
-item fullhealth 560 363
 item ammo5 600 367
+enemy 7 455 156 right 1 1
+enemy 7 300 266 right 1 1
 )Q3L"},
   {"005", R"Q3L(quagmire3-level 1
 name Postman's Run
@@ -86,7 +87,8 @@ wall 626 250 380 pillar
 enemy 3 40 303 right 1 12
 item points 260 163
 item ammo5 600 237
-item health 150 323
+enemy 7 450 246 right 1 1
+enemy 1 450 370 left 1 20
 )Q3L"},
   {"007", R"Q3L(quagmire3-level 1
 name Lift Off
@@ -103,6 +105,7 @@ lift 190 350 across narrow 1 172 390
 lift 502 350 updown wide -1 140 356
 item ammo5 440 347
 item points 120 343
+enemy 3 420 323 left 1 8
 )Q3L"},
   {"008", R"Q3L(quagmire3-level 1
 name Back Against the Wall
@@ -129,8 +132,8 @@ ladder 150 140 250
 enemy 3 250 333 left 1 16
 enemy 3 300 223 right 1 14
 item ammo5 420 357
-item ammo5 200 247
-item fullhealth 600 353
+enemy 1 180 130 right 1 20
+enemy 6 330 351 right 40 2
 )Q3L"},
   {"010", R"Q3L(quagmire3-level 1
 name Step Lively
@@ -146,8 +149,9 @@ lift 424 370 across narrow 1 412 568
 ladder 370 200 370
 enemy 22 230 355 left 1 2
 item ammo5 600 367
-item fullhealth 610 363
 item points 260 193
+enemy 7 330 206 right 1 1
+enemy 3 200 173 right 1 8
 )Q3L"},
   {"011", R"Q3L(quagmire3-level 1
 name Jungle Gym
@@ -195,6 +199,7 @@ item ammo5 100 367
 item ammo5 600 367
 enemy 7 450 246 right 1 1
 item fullhealth 420 233
+enemy 3 420 213 left 1 10
 )Q3L"},
   {"014", R"Q3L(quagmire3-level 1
 name Old Guard
@@ -230,7 +235,9 @@ lift 402 200 updown wide -1 110 206
 enemy 12 250 258 right 3 3
 item ammo5 600 377
 item fullhealth 60 193
-item points 500 283
+enemy 3 300 353 right 1 10
+enemy 7 300 296 right 1 1
+enemy 9 400 285 right 1 0
 )Q3L"},
   {"016", R"Q3L(quagmire3-level 1
 name Be Ready
@@ -250,7 +257,7 @@ start 60 360
 exit 590 140
 floor 20,360 200,360
 floor 260,250 400,250
-floor 460,140 625,140
+floor 460,140 625,140 trap=560:seen
 enemy 7 330 256 right 1 1
 enemy 7 545 146 right 1 1
 pad 1 160 360
@@ -259,6 +266,7 @@ pad 2 370 250
 pad 2 500 140
 item points 330 243
 sign 95 360 1 Stand on a pad, press action
+enemy 3 330 223 right 1 6
 )Q3L"},
   {"018", R"Q3L(quagmire3-level 1
 name Pad Maze
@@ -301,7 +309,8 @@ lock 170 200 2 2 1,2 wall 1
 ladder 580 200 370
 enemy 3 200 343 left 1 8
 item ammo5 300 367
-item fullhealth 540 193
+enemy 7 300 206 right 1 1
+enemy 1 540 360 left 1 20
 )Q3L"},
   {"020", R"Q3L(quagmire3-level 1
 name Switchback
@@ -322,7 +331,8 @@ enemy 1 100 260 right 1 20
 enemy 7 450 166 right 1 1
 item ammo5 300 157
 item life 100 73
-item fullhealth 200 263
+enemy 3 200 353 right 1 10
+enemy 13 420 148 right 2 2
 )Q3L"},
   {"021", R"Q3L(quagmire3-level 1
 name Flutter
@@ -341,8 +351,8 @@ enemy 7 200 286 right 1 1
 enemy 7 330 176 right 1 1
 enemy 7 500 176 right 1 1
 item ammo5 300 377
-item ammo5 560 167
-item fullhealth 600 373
+enemy 6 480 371 right 40 1
+enemy 3 300 253 left 1 10
 )Q3L"},
   {"022", R"Q3L(quagmire3-level 1
 name 9 3/4
@@ -450,6 +460,9 @@ item fuel 320 295.5
 item fuel 500 205.5
 item ammo5 340 107
 enemy 7 470 216 right 1 1
+enemy 7 340 116 right 1 1
+wall 620 40 110 pillar
+enemy 17 616 33 right 1 1
 )Q3L"},
   {"029", R"Q3L(quagmire3-level 1
 name Crag Hopping
@@ -471,208 +484,6 @@ pad 1 81 315.7
 pad 1 527 61.7
 )Q3L"},
   {"030", R"Q3L(quagmire3-level 1
-name Learned to walk...
-background 48
-tiles 5
-start 40 370
-exit 584.5 85
-floor 20,380 530,380
-floor 551,102 616,102
-item fuel 510 375.5
-item fuel 470 375.5
-item fuel 490 375.5
-item fuel 450 375.5
-enemy 7 557 108 right 1 1
-enemy 7 567 108 right 1 1
-enemy 7 587 108 right 1 1
-enemy 7 597 108 right 1 1
-enemy 7 577 108 right 1 1
-enemy 7 607 108 right 1 1
-enemy 5 304 176 right 2 5
-)Q3L"},
-  {"031", R"Q3L(quagmire3-level 1
-name Sky Bridge
-background 54
-start 300 380
-exit 600 100
-floor 20,380 620,380
-floor 20,200 200,200
-floor 380,200 480,200
-floor 546,100 625,100
-ladder 60 200 380
-bar 190 410 154
-lift 482 200 updown wide -1 100 206
-item ammo5 100 197
-item fullhealth 440 193
-enemy 3 420 353 left 1 8
-sign 140 200 1 [action] under the bar to hang
-)Q3L"},
-  {"032", R"Q3L(quagmire3-level 1
-name Open The Hanger
-background 51
-tiles 2
-start 40 249
-exit 599 242
-floor 24,374 84,374
-floor 570,260 630,260
-floor 567,172 627,172
-floor 280,78 360,78
-item fuel 54 369.5
-item fuel 74 369.5
-wall 569 180 260 pillar
-wall 620 174 264 pillar
-lock 284 77 1 5 1,2,3,4,5 wall 1
-enemy 5 33 124 right 2 5
-enemy 7 287 84 right 1 1
-enemy 7 307 84 right 1 1
-enemy 7 607 266 right 1 1
-enemy 5 584 33 left 2 5
-)Q3L"},
-  {"033", R"Q3L(quagmire3-level 1
-name Rising Damp
-background 54
-acid 470 200 4 5
-start 60 390
-exit 590 120
-floor 20,390 620,390
-floor 300,300 620,300
-floor 20,210 400,210
-floor 240,120 620,120
-ladder 560 300 390
-ladder 320 210 300
-ladder 260 120 210
-item points 150 203
-)Q3L"},
-  {"034", R"Q3L(quagmire3-level 1
-name Lift Shaft
-background 54
-start 60 390
-exit 160 110
-floor 20,390 140,390
-floor 500,390 620,390
-floor 480,250 620,250
-floor 20,250 140,250
-floor 20,110 200,110
-floor 140,440 500,440 solid
-lift 142 390 across narrow 1 132 508
-lift 420 250 across narrow -1 132 488
-ladder 580 250 390
-ladder 40 110 250
-enemy 8 170 437 right 10 25
-enemy 8 250 437 right 30 25
-enemy 8 330 437 right 50 25
-enemy 8 410 437 right 70 25
-item ammo5 560 387
-)Q3L"},
-  {"035", R"Q3L(quagmire3-level 1
-name Spire
-background 54
-start 60 390
-exit 320 70
-floor 20,390 620,390
-floor 260,270 380,270
-floor 480,170 600,170
-floor 260,70 380,70
-item fuel 120 385.5
-item fuel 300 265.5
-item ammo5 540 167
-item ammo5 200 387
-enemy 5 40 140 right 2 4
-)Q3L"},
-  {"036", R"Q3L(quagmire3-level 1
-name Mirror, Mirror
-background 35
-start 60 370
-exit 600 100
-floor 20,370 620,370
-floor 20,210 620,210
-floor 520,100 620,100
-ladder 560 210 370
-ladder 580 100 210
-enemy 30 560 166 left 0 0
-enemy 4 240 163 right 120 3
-)Q3L"},
-  {"037", R"Q3L(quagmire3-level 1
-name The High Ground
-background 50
-tiles 3
-start 73 77
-exit 575 349
-floor 43,110 113,110 543,380 613,380
-enemy 30 565 336 left 0 0
-)Q3L"},
-  {"038", R"Q3L(quagmire3-level 1
-name Reflection
-background 35
-start 60 370
-exit 600 250
-floor 20,370 620,370
-floor 480,250 620,250
-ladder 500 250 370
-enemy 30 400 326 left 0 0
-enemy 4 300 323 right 80 3
-item ammo5 150 367
-)Q3L"},
-  {"039", R"Q3L(quagmire3-level 1
-name You again...
-background 58
-tiles 5
-start 76 102
-exit 570 90
-floor 40,106 590,106 600,106
-floor 54,190 584,190
-ladder 104 106 190
-ladder 522 106 190
-enemy 30 562 62 left 20 125
-enemy 4 166.5 143 right 295 3
-)Q3L"},
-  {"040", R"Q3L(quagmire3-level 1
-name Not So Fast
-background 58
-tiles 5
-start 57 370
-exit 580 80
-floor 41,382 121,382
-floor 540,80 610,80
-floor 140,380 600,380
-pad 1 100 380
-pad 1 540 380
-ladder 561 80 380
-enemy 30 574 36 left 0 0
-)Q3L"},
-  {"041", R"Q3L(quagmire3-level 1
-name Lock Step
-background 23
-start 160 370
-exit 500 370
-floor 20,370 620,370
-floor 20,220 620,220
-wall 320 220 370 pillar
-lock 420 220 2 2 1,2 wall 1
-ladder 40 220 370
-ladder 580 220 370
-enemy 30 450 176 left 0 0
-enemy 4 200 173 right 100 3
-item ammo5 100 367
-sign 95 220 1 Your press counts first
-)Q3L"},
-  {"042", R"Q3L(quagmire3-level 1
-name Two Way Street
-background 23
-start 560 370
-exit 40 130
-floor 20,370 620,370
-floor 20,250 620,250
-floor 20,130 250,130
-ladder 300 250 370
-ladder 60 130 250
-enemy 30 560 206 right 0 0
-enemy 4 140 323 right 100 3
-enemy 4 380 203 right 100 3
-item ammo5 450 367
-item fullhealth 200 123
-)Q3L"},
-  {"043", R"Q3L(quagmire3-level 1
 name Red Twin
 background 51
 tiles 2
@@ -693,37 +504,131 @@ enemy 30 592 325 left 0 0
 enemy 7 327 252 right 1 1
 enemy 9 321 365 right 2 0
 )Q3L"},
-  {"044", R"Q3L(quagmire3-level 1
-name Greedy Twin
-background 23
-start 60 370
-exit 600 250
-floor 20,370 620,370
-floor 380,250 620,250
-ladder 400 250 370
-enemy 30 320 326 left 0 0
-item poison 230 363
-item points 100 363
-item ammo5 150 367
-sign 95 370 1 greed kills
+  {"031", R"Q3L(quagmire3-level 1
+name Learned to walk...
+background 48
+tiles 5
+start 40 370
+exit 584.5 85
+floor 20,380 530,380
+floor 551,102 616,102
+item fuel 510 375.5
+item fuel 470 375.5
+item fuel 490 375.5
+item fuel 450 375.5
+enemy 7 557 108 right 1 1
+enemy 7 567 108 right 1 1
+enemy 7 587 108 right 1 1
+enemy 7 597 108 right 1 1
+enemy 7 577 108 right 1 1
+enemy 7 607 108 right 1 1
+enemy 5 304 176 right 2 5
 )Q3L"},
-  {"045", R"Q3L(quagmire3-level 1
-name Hall of Mirrors
-background 23
-start 320 370
-exit 360 110
-floor 20,370 620,370
-floor 20,240 620,240
-floor 260,110 380,110
-ladder 40 240 370
-ladder 580 240 370
-ladder 300 110 240
-enemy 30 100 326 right 0 0
-enemy 30 520 196 left 0 0
-enemy 4 180 323 right 90 3
-enemy 4 400 193 right 90 3
+  {"032", R"Q3L(quagmire3-level 1
+name Sky Bridge
+background 54
+start 300 380
+exit 600 100
+floor 20,380 620,380
+floor 20,200 200,200
+floor 380,200 480,200
+floor 546,100 625,100
+ladder 60 200 380
+bar 190 410 154
+lift 482 200 updown wide -1 100 206
+item ammo5 100 197
+item fullhealth 440 193
+enemy 3 420 353 left 1 8
+sign 140 200 1 [action] under the bar to hang
+enemy 27 450 180 left 0 0
+enemy 18 350 148 right 1 1
 )Q3L"},
-  {"046", R"Q3L(quagmire3-level 1
+  {"033", R"Q3L(quagmire3-level 1
+name Open The Hanger
+background 51
+tiles 2
+start 40 249
+exit 599 242
+floor 24,374 84,374
+floor 570,260 630,260
+floor 567,172 627,172
+floor 280,78 360,78
+item fuel 54 369.5
+item fuel 74 369.5
+wall 569 180 260 pillar
+wall 620 174 264 pillar
+lock 284 77 1 5 1,2,3,4,5 wall 1
+enemy 5 33 124 right 2 5
+enemy 7 287 84 right 1 1
+enemy 7 307 84 right 1 1
+enemy 7 607 266 right 1 1
+enemy 5 584 33 left 2 5
+)Q3L"},
+  {"034", R"Q3L(quagmire3-level 1
+name Rising Damp
+background 54
+acid 470 200 4 5
+start 60 390
+exit 590 120
+floor 20,390 620,390
+floor 300,300 620,300
+floor 20,210 400,210
+floor 240,120 620,120
+ladder 560 300 390
+ladder 320 210 300
+ladder 260 120 210
+item points 150 203
+enemy 7 420 126 right 1 1
+enemy 1 450 290 left 1 20
+enemy 16 584 18 right 2 10
+)Q3L"},
+  {"035", R"Q3L(quagmire3-level 1
+name The High Ground
+background 50
+tiles 3
+start 73 77
+exit 575 349
+floor 43,110 113,110 543,380 613,380
+enemy 30 565 336 left 0 0
+)Q3L"},
+  {"036", R"Q3L(quagmire3-level 1
+name Lift Shaft
+background 54
+start 60 390
+exit 160 110
+floor 20,390 140,390
+floor 500,390 620,390
+floor 480,250 620,250
+floor 20,250 140,250
+floor 20,110 200,110
+lift 142 390 across narrow 1 132 508
+lift 420 250 across narrow -1 132 488
+ladder 580 250 390
+ladder 40 110 250
+item ammo5 560 387
+enemy 7 540 256 right 1 1
+enemy 15 590 358 left 6 -6
+enemy 3 520 223 left 1 6
+)Q3L"},
+  {"037", R"Q3L(quagmire3-level 1
+name Spire
+background 54
+start 60 390
+exit 320 70
+floor 20,390 620,390
+floor 260,270 380,270
+floor 480,170 600,170
+floor 260,70 380,70
+item fuel 120 385.5
+item fuel 300 265.5
+item ammo5 540 167
+enemy 5 40 140 right 2 4
+enemy 7 530 176 right 1 1
+enemy 3 330 363 left 1 10
+wall 620 40 110 pillar
+enemy 17 616 33 right 1 1
+)Q3L"},
+  {"038", R"Q3L(quagmire3-level 1
 name Cannon Fodder
 background 20
 start 60 370
@@ -733,8 +638,25 @@ floor 440,250 620,250
 ladder 460 250 370
 enemy 2 560 347 left 1 60
 item ammo5 200 367
+enemy 27 560 230 left 0 0
+enemy 11 600 218 left 1 1
+enemy 7 520 256 right 1 1
 )Q3L"},
-  {"047", R"Q3L(quagmire3-level 1
+  {"039", R"Q3L(quagmire3-level 1
+name Mirror, Mirror
+background 35
+start 60 370
+exit 600 100
+floor 20,370 620,370
+floor 20,210 620,210
+floor 520,100 620,100
+ladder 560 210 370
+ladder 580 100 210
+enemy 30 560 166 left 0 0
+enemy 4 240 163 right 120 3
+enemy 7 300 216 right 1 1
+)Q3L"},
+  {"040", R"Q3L(quagmire3-level 1
 name Juggling
 background 50
 tiles 3
@@ -759,7 +681,7 @@ enemy 2 453 298 left 1 50
 enemy 9 211 345 right 2 0
 enemy 2 25 127 right 1 50
 )Q3L"},
-  {"048", R"Q3L(quagmire3-level 1
+  {"041", R"Q3L(quagmire3-level 1
 name Hill Battery
 background 20
 start 60 380
@@ -774,8 +696,10 @@ enemy 2 0 357 right 1 90
 item ammo5 430 377
 item points 600 293
 item points 215 293
+enemy 27 600 280 left 0 0
+enemy 7 260 306 right 1 1
 )Q3L"},
-  {"049", R"Q3L(quagmire3-level 1
+  {"042", R"Q3L(quagmire3-level 1
 name Tricky Jumps
 background 51
 tiles 2
@@ -814,7 +738,20 @@ enemy 7 407 156 right 1 1
 enemy 7 217 356 right 1 1
 enemy 9 271 335 right 2 0
 )Q3L"},
-  {"050", R"Q3L(quagmire3-level 1
+  {"043", R"Q3L(quagmire3-level 1
+name You again...
+background 58
+tiles 5
+start 76 102
+exit 570 90
+floor 40,106 590,106 600,106
+floor 54,190 584,190
+ladder 104 106 190
+ladder 522 106 190
+enemy 30 562 62 left 20 125
+enemy 4 166.5 143 right 295 3
+)Q3L"},
+  {"044", R"Q3L(quagmire3-level 1
 name Crossfire
 background 20
 start 300 370
@@ -824,10 +761,11 @@ floor 384,170 500,170
 lift 320 370 updown wide -1 170 376
 enemy 2 20 347 right 1 50
 enemy 2 570 347 left 1 75
-item fullhealth 200 363
 item ammo5 450 367
+enemy 11 150 338 right 1 1
+enemy 21 200 0 right 1 4
 )Q3L"},
-  {"051", R"Q3L(quagmire3-level 1
+  {"045", R"Q3L(quagmire3-level 1
 name Debug Warehouse
 background 47
 start 64 81
@@ -867,7 +805,7 @@ enemy 7 297 126 right 1 1
 enemy 7 107 256 right 1 1
 enemy 7 557 363 right 1 1
 )Q3L"},
-  {"052", R"Q3L(quagmire3-level 1
+  {"046", R"Q3L(quagmire3-level 1
 name Spike Pit
 background 19
 start 60 380
@@ -888,8 +826,21 @@ enemy 8 420 257 right 60 25
 enemy 14 600 97 left 5 5
 item ammo5 600 377
 item ammo5 200 137
+enemy 23 250 110 right 2 5
 )Q3L"},
-  {"053", R"Q3L(quagmire3-level 1
+  {"047", R"Q3L(quagmire3-level 1
+name Reflection
+background 35
+start 60 370
+exit 600 250
+floor 20,370 620,370
+floor 480,250 620,250
+ladder 500 250 370
+enemy 30 400 326 left 0 0
+enemy 4 300 323 right 80 3
+item ammo5 150 367
+)Q3L"},
+  {"048", R"Q3L(quagmire3-level 1
 name Pest Control
 background 48
 tiles 5
@@ -914,13 +865,13 @@ enemy 7 597 104 right 1 1
 enemy 7 587 376 right 1 1
 enemy 7 597 376 right 1 1
 )Q3L"},
-  {"054", R"Q3L(quagmire3-level 1
+  {"049", R"Q3L(quagmire3-level 1
 name Lancer Hall
 background 19
 start 60 380
 exit 600 140
 floor 20,380 620,380
-floor 20,260 620,260
+floor 20,260 620,260 trap=300:seen
 floor 20,140 620,140
 ladder 600 260 380
 ladder 30 140 260
@@ -930,8 +881,9 @@ enemy 14 200 217 left 5 5
 enemy 5 300 40 right 3 5
 item ammo5 150 377
 item ammo5 500 257
+enemy 19 300 102 left 1 1
 )Q3L"},
-  {"055", R"Q3L(quagmire3-level 1
+  {"050", R"Q3L(quagmire3-level 1
 name Dodge This!
 background 58
 tiles 5
@@ -966,7 +918,21 @@ enemy 2 215 17 right 1 4
 enemy 2 175 197 right 1 65
 enemy 2 416 137 left 1 11
 )Q3L"},
-  {"056", R"Q3L(quagmire3-level 1
+  {"051", R"Q3L(quagmire3-level 1
+name Not So Fast
+background 58
+tiles 5
+start 57 370
+exit 580 80
+floor 41,382 121,382
+floor 540,80 610,80
+floor 140,380 600,380
+pad 1 100 380
+pad 1 540 380
+ladder 561 80 380
+enemy 30 574 36 left 0 0
+)Q3L"},
+  {"052", R"Q3L(quagmire3-level 1
 name Footsteps
 background 29
 start 300 370
@@ -977,8 +943,9 @@ ladder 220 230 370
 enemy 31 590 326 left 15 10
 item points 100 223
 sign 330 370 1 Run!
+enemy 7 150 236 right 1 1
 )Q3L"},
-  {"057", R"Q3L(quagmire3-level 1
+  {"053", R"Q3L(quagmire3-level 1
 name Cat & Mouse
 background 57
 tiles 5
@@ -994,7 +961,7 @@ ladder 571 123 200
 ladder 322 200 280
 enemy 31 562 326 left 0 0
 )Q3L"},
-  {"058", R"Q3L(quagmire3-level 1
+  {"054", R"Q3L(quagmire3-level 1
 name Mined
 background 29
 start 560 370
@@ -1009,8 +976,25 @@ enemy 9 300 245 right 2 0
 enemy 9 420 245 right 2 0
 enemy 31 560 206 left 8 6
 item ammo5 300 367
+enemy 7 500 256 right 1 1
 )Q3L"},
-  {"059", R"Q3L(quagmire3-level 1
+  {"055", R"Q3L(quagmire3-level 1
+name Lock Step
+background 23
+start 160 370
+exit 500 370
+floor 20,370 620,370
+floor 20,220 620,220
+wall 320 220 370 pillar
+lock 420 220 2 2 1,2 wall 1
+ladder 40 220 370
+ladder 580 220 370
+enemy 30 450 176 left 0 0
+enemy 4 200 173 right 100 3
+item ammo5 100 367
+sign 95 220 1 Your press counts first
+)Q3L"},
+  {"056", R"Q3L(quagmire3-level 1
 name Hot Pursuit
 background 57
 tiles 5
@@ -1026,7 +1010,7 @@ ladder 580 80 290
 lift 445 380 across narrow 1 365 556
 enemy 31 -18 336 right 0 0
 )Q3L"},
-  {"060", R"Q3L(quagmire3-level 1
+  {"057", R"Q3L(quagmire3-level 1
 name So long sucker
 background 57
 tiles 5
@@ -1046,7 +1030,7 @@ ladder 304 109 199
 ladder 392 109 265
 enemy 31 -14 65 right 0 0
 )Q3L"},
-  {"061", R"Q3L(quagmire3-level 1
+  {"058", R"Q3L(quagmire3-level 1
 name Doors
 background 31
 start 300 370
@@ -1063,8 +1047,26 @@ pad 3 580 240
 pad 3 260 120
 enemy 31 40 326 right 6 5
 item ammo5 500 367
+enemy 7 320 126 right 1 1
 )Q3L"},
-  {"062", R"Q3L(quagmire3-level 1
+  {"059", R"Q3L(quagmire3-level 1
+name Two Way Street
+background 23
+start 560 370
+exit 40 130
+floor 20,370 620,370
+floor 20,250 620,250
+floor 20,130 250,130
+ladder 300 250 370
+ladder 60 130 250
+enemy 30 560 206 right 0 0
+enemy 4 140 323 right 100 3
+enemy 4 380 203 right 100 3
+item ammo5 450 367
+item fullhealth 200 123
+enemy 21 450 0 right 1 4
+)Q3L"},
+  {"060", R"Q3L(quagmire3-level 1
 name Zap Trap
 background 31
 start 60 370
@@ -1077,8 +1079,9 @@ enemy 4 200 323 right 140 3
 item ammo5 100 367
 item ammo5 150 367
 sign 95 370 1 stunned, he cannot dodge
+enemy 7 480 256 right 1 1
 )Q3L"},
-  {"063", R"Q3L(quagmire3-level 1
+  {"061", R"Q3L(quagmire3-level 1
 name Acid Test
 background 31
 acid 470 190 5 7
@@ -1094,8 +1097,9 @@ ladder 260 120 210
 enemy 31 20 346 right 12 8
 item ammo5 200 387
 item fullhealth 100 203
+enemy 7 450 306 right 1 1
 )Q3L"},
-  {"064", R"Q3L(quagmire3-level 1
+  {"062", R"Q3L(quagmire3-level 1
 name Double Trouble
 background 31
 start 300 370
@@ -1110,7 +1114,7 @@ enemy 31 600 326 left 10 6
 enemy 4 250 193 right 120 3
 item ammo5 100 367
 )Q3L"},
-  {"065", R"Q3L(quagmire3-level 1
+  {"063", R"Q3L(quagmire3-level 1
 name Respite
 background 57
 tiles 5
@@ -1126,7 +1130,7 @@ item ammo5 296 238
 wall 423 160 241 pillar
 lock 362 241 3 3 1,2,3 wall 1
 )Q3L"},
-  {"066", R"Q3L(quagmire3-level 1
+  {"064", R"Q3L(quagmire3-level 1
 name Gatekeeper
 background 54
 tiles 2
@@ -1139,7 +1143,7 @@ lift 343 233 updown narrow 1 93 379
 enemy 32 306 334 left 1 0 q:Who goes there?|A friend|A foe
 enemy 7 437 107 right 1 1
 )Q3L"},
-  {"067", R"Q3L(quagmire3-level 1
+  {"065", R"Q3L(quagmire3-level 1
 name The Riddler
 background 34
 start 60 370
@@ -1153,8 +1157,24 @@ enemy 32 300 326 left 2 0 q:Which way does the red twin move?|The same way as yo
 enemy 32 520 76 left 3 0 q:What stops the blue hunter?|Rocks|Teleporters|Zappers and mines
 enemy 7 200 246 right 1 1
 item ammo5 120 367
+enemy 3 200 213 right 1 8
 )Q3L"},
-  {"068", R"Q3L(quagmire3-level 1
+  {"066", R"Q3L(quagmire3-level 1
+name Greedy Twin
+background 23
+start 60 370
+exit 600 250
+floor 20,370 620,370
+floor 380,250 620,250
+ladder 400 250 370
+enemy 30 320 326 left 0 0
+item poison 230 363
+item points 100 363
+item ammo5 150 367
+sign 95 370 1 greed kills
+enemy 8 450 367 right 10 25
+)Q3L"},
+  {"067", R"Q3L(quagmire3-level 1
 name Haunted Lifts
 background 34
 start 60 380
@@ -1167,8 +1187,88 @@ lift 402 280 updown wide -1 170 286
 enemy 32 500 126 left 1 0 q:Where does the exit take you?|The next level|Back to the start|Nowhere
 enemy 3 320 253 left 1 6
 item ammo5 100 377
+enemy 28 560 260 left 0 0
+item ammo5 330 277
+sign 130 380 1 A song on the wind. Rocks drive her off; nothing kills her.
+)Q3L"},
+  {"068", R"Q3L(quagmire3-level 1
+name Crossroads
+background 42
+start 360 370
+exit 360 110
+floor 20,370 620,370
+floor 20,240 620,240
+floor 260,110 380,110
+pad 1 320 370
+pad 1 320 240
+pad 2 280 240
+pad 2 280 110
+enemy 31 20 326 right 10 8
+enemy 31 600 196 left 10 8
+item ammo5 200 367
+enemy 7 450 246 right 1 1
 )Q3L"},
   {"069", R"Q3L(quagmire3-level 1
+name Who Goes There?
+background 42
+start 300 370
+exit 600 240
+floor 20,370 620,370
+floor 380,240 620,240
+ladder 400 240 370
+enemy 32 480 196 left 2 0 q:What beats the red twin?|A rock|A zapper|A mine
+enemy 31 20 326 right 8 6
+item ammo5 200 367
+enemy 21 250 0 right 1 4
+)Q3L"},
+  {"070", R"Q3L(quagmire3-level 1
+name Hall of Mirrors
+background 23
+start 320 370
+exit 360 110
+floor 20,370 620,370
+floor 20,240 620,240
+floor 260,110 380,110
+ladder 40 240 370
+ladder 580 240 370
+ladder 300 110 240
+enemy 30 100 326 right 0 0
+enemy 30 520 196 left 0 0
+enemy 4 180 323 right 90 3
+enemy 4 400 193 right 90 3
+)Q3L"},
+  {"071", R"Q3L(quagmire3-level 1
+name Mindi Zone
+background 35
+tiles 4
+start 83 76
+exit 571 258
+floor 20,400 300,400
+floor 460,400 620,400
+floor 62,128 362,128
+floor 510,380 504,379 600,380
+enemy 10 139 0 right 3 0
+enemy 10 172 0 right 4 0
+enemy 10 202 1 right 5 0
+enemy 10 232 2 right 6 0
+enemy 10 262 1 right 7 0
+enemy 10 292 1 right 8 0
+enemy 10 322 1 right 9 0
+)Q3L"},
+  {"072", R"Q3L(quagmire3-level 1
+name Hum Along
+background 13
+start 60 370
+exit 600 370
+floor 20,370 620,370
+floor 200,250 440,250
+enemy 10 300 256 right 3 0
+item points 320 363
+sign 95 370 1 Listen for the hum
+enemy 27 420 350 left 0 0
+enemy 3 520 343 left 1 6
+)Q3L"},
+  {"073", R"Q3L(quagmire3-level 1
 name Unlikely Allies
 background 54
 tiles 2
@@ -1190,117 +1290,7 @@ enemy 4 123 154 left 410 2
 enemy 4 124 238 right 410 -4
 enemy 4 122 77 right 410 1
 )Q3L"},
-  {"070", R"Q3L(quagmire3-level 1
-name Seance
-background 34
-start 300 370
-exit 600 240
-floor 20,370 620,370
-floor 20,240 620,240
-ladder 40 240 370
-enemy 32 520 196 left 1 0 q:How many wheels has Sammy?|One|Two|Four
-enemy 30 300 196 right 0 0
-enemy 4 150 193 right 120 3
-item ammo5 500 367
-)Q3L"},
-  {"071", R"Q3L(quagmire3-level 1
-name Bodyguard
-background 42
-start 400 370
-exit 60 240
-floor 20,370 620,370
-floor 20,240 300,240
-ladder 260 240 370
-enemy 30 200 326 left 0 0
-enemy 31 600 326 left 10 7
-enemy 4 450 323 right 100 3
-item ammo5 300 367
-)Q3L"},
-  {"072", R"Q3L(quagmire3-level 1
-name Crossroads
-background 42
-start 360 370
-exit 360 110
-floor 20,370 620,370
-floor 20,240 620,240
-floor 260,110 380,110
-pad 1 320 370
-pad 1 320 240
-pad 2 280 240
-pad 2 280 110
-enemy 31 20 326 right 10 8
-enemy 31 600 196 left 10 8
-item ammo5 200 367
-)Q3L"},
-  {"073", R"Q3L(quagmire3-level 1
-name Who Goes There?
-background 42
-start 300 370
-exit 600 240
-floor 20,370 620,370
-floor 380,240 620,240
-ladder 400 240 370
-enemy 32 480 196 left 2 0 q:What beats the red twin?|A rock|A zapper|A mine
-enemy 31 20 326 right 8 6
-item ammo5 200 367
-)Q3L"},
   {"074", R"Q3L(quagmire3-level 1
-name Copycat Code
-background 42
-start 300 370
-exit 580 370
-floor 20,370 620,370
-floor 20,240 620,240
-wall 500 240 370 pillar
-ladder 40 240 370
-lock 240 240 3 3 1,2,3 wall 1
-enemy 30 400 196 left 0 0
-enemy 4 100 193 right 100 3
-item ammo5 200 367
-)Q3L"},
-  {"075", R"Q3L(quagmire3-level 1
-name Friendly Fire
-background 42
-start 60 240
-exit 60 370
-floor 20,370 620,370
-floor 20,240 620,240
-ladder 600 240 370
-enemy 30 300 326 left 0 0
-enemy 31 600 196 left 8 6
-enemy 9 450 365 right 2 0
-item ammo5 150 237
-)Q3L"},
-  {"076", R"Q3L(quagmire3-level 1
-name Mindi Zone
-background 35
-tiles 4
-start 83 76
-exit 571 258
-floor 20,400 300,400
-floor 460,400 620,400
-floor 62,128 362,128
-floor 510,380 504,379 600,380
-enemy 10 139 0 right 3 0
-enemy 10 172 0 right 4 0
-enemy 10 202 1 right 5 0
-enemy 10 232 2 right 6 0
-enemy 10 262 1 right 7 0
-enemy 10 292 1 right 8 0
-enemy 10 322 1 right 9 0
-)Q3L"},
-  {"077", R"Q3L(quagmire3-level 1
-name Hum Along
-background 13
-start 60 370
-exit 600 370
-floor 20,370 620,370
-floor 200,250 440,250
-enemy 10 300 256 right 3 0
-item points 320 363
-sign 95 370 1 Listen for the hum
-)Q3L"},
-  {"078", R"Q3L(quagmire3-level 1
 name Piston Row
 background 13
 start 60 370
@@ -1315,8 +1305,9 @@ enemy 10 420 286 right 3 0
 enemy 10 490 286 right 4 0
 item ammo5 560 367
 item points 320 363
+enemy 1 300 360 right 1 20
 )Q3L"},
-  {"079", R"Q3L(quagmire3-level 1
+  {"075", R"Q3L(quagmire3-level 1
 name Crush Hour
 background 13
 start 60 380
@@ -1332,8 +1323,10 @@ enemy 10 400 156 right 3 0
 enemy 10 470 156 right 4 0
 enemy 10 120 66 right 4 0
 item ammo5 560 257
+enemy 11 200 118 right 1 1
+enemy 7 450 266 right 1 1
 )Q3L"},
-  {"080", R"Q3L(quagmire3-level 1
+  {"076", R"Q3L(quagmire3-level 1
 name Foundry
 background 13
 start 600 370
@@ -1349,8 +1342,23 @@ enemy 10 450 266 right 5 0
 enemy 2 560 237 left 1 70
 enemy 10 200 156 right 2 0
 item ammo5 500 367
+enemy 3 300 343 right 1 10
 )Q3L"},
-  {"081", R"Q3L(quagmire3-level 1
+  {"077", R"Q3L(quagmire3-level 1
+name Seance
+background 34
+start 300 370
+exit 600 240
+floor 20,370 620,370
+floor 20,240 620,240
+ladder 40 240 370
+enemy 32 520 196 left 1 0 q:How many wheels has Sammy?|One|Two|Four
+enemy 30 300 196 right 0 0
+enemy 4 150 193 right 120 3
+item ammo5 500 367
+enemy 28 60 120 right 0 0
+)Q3L"},
+  {"078", R"Q3L(quagmire3-level 1
 name Snake Pit
 background 66
 start 60 320
@@ -1358,24 +1366,22 @@ exit 600 320
 floor 20,320 200,320
 floor 300,320 340,320
 floor 440,320 620,320
-floor 200,440 440,440 solid
 bar 176 324 274
 bar 316 464 274
-enemy 8 220 437 right 10 25
-enemy 8 250 437 right 30 25
-enemy 8 360 437 right 50 25
-enemy 8 400 437 right 70 25
 enemy 18 380 268 right 1 1
 item ammo5 100 317
-item ammo5 320 437
+item ammo5 320 317
+enemy 18 230 268 right 1 2
+enemy 3 520 293 left 1 6
+enemy 6 500 311 right 30 1
 )Q3L"},
-  {"082", R"Q3L(quagmire3-level 1
+  {"079", R"Q3L(quagmire3-level 1
 name Knight Watch
 background 66
 start 60 370
 exit 600 120
 floor 20,370 620,370
-floor 20,240 620,240
+floor 20,240 620,240 trap=520:seen
 floor 400,120 620,120
 ladder 600 240 370
 ladder 420 120 240
@@ -1384,23 +1390,39 @@ enemy 19 200 202 right 1 1
 item ammo5 150 367
 item ammo5 500 237
 enemy 26 470 200 right 0 0
+enemy 12 520 88 left 3 3
 )Q3L"},
-  {"083", R"Q3L(quagmire3-level 1
+  {"080", R"Q3L(quagmire3-level 1
 name Hopscotch
 background 66
 start 60 370
 exit 600 370
 floor 20,370 140,370
-floor 180,370 300,370
-floor 340,370 460,370
-floor 500,370 620,370
+floor 186,370 300,370
+floor 346,370 460,370
+floor 506,370 620,370
 enemy 15 220 338 left 6 -6
 enemy 15 380 338 left 6 -6
 enemy 15 540 338 left 6 -6
 item ammo5 100 367
 item ammo5 260 367
+enemy 24 0 30 right 1 0
+enemy 6 260 361 right 30 3
 )Q3L"},
-  {"084", R"Q3L(quagmire3-level 1
+  {"081", R"Q3L(quagmire3-level 1
+name Bodyguard
+background 42
+start 400 370
+exit 60 240
+floor 20,370 620,370
+floor 20,240 300,240
+ladder 260 240 370
+enemy 30 200 326 left 0 0
+enemy 31 600 326 left 10 7
+enemy 4 450 323 right 100 3
+item ammo5 300 367
+)Q3L"},
+  {"082", R"Q3L(quagmire3-level 1
 name Shadowplay
 background 66
 start 60 370
@@ -1416,15 +1438,16 @@ item ammo5 150 367
 item ammo5 450 237
 enemy 26 410 330 left 8 0
 enemy 26 250 200 right 0 0
+enemy 7 450 246 right 1 1
 )Q3L"},
-  {"085", R"Q3L(quagmire3-level 1
+  {"083", R"Q3L(quagmire3-level 1
 name Castle Keep
 background 66
 start 600 380
 exit 500 80
 floor 20,380 620,380
 floor 100,280 620,280
-floor 20,180 520,180
+floor 20,180 520,180 trap=300:seen
 floor 100,80 620,80
 ladder 120 280 380
 ladder 500 180 280
@@ -1435,8 +1458,9 @@ enemy 19 300 142 right 1 1
 enemy 14 580 37 left 5 5
 item ammo5 300 377
 item ammo5 300 177
+enemy 7 300 186 right 1 1
 )Q3L"},
-  {"086", R"Q3L(quagmire3-level 1
+  {"084", R"Q3L(quagmire3-level 1
 name Icicle Alley
 background 41
 start 60 370
@@ -1448,8 +1472,26 @@ enemy 21 300 0 right 1 5
 enemy 21 380 0 right 1 3
 enemy 21 460 0 right 1 4
 enemy 21 540 0 right 1 5
+enemy 28 590 130 left 0 0
+item ammo3 300 367
+enemy 1 350 360 left 1 20
 )Q3L"},
-  {"087", R"Q3L(quagmire3-level 1
+  {"085", R"Q3L(quagmire3-level 1
+name Copycat Code
+background 42
+start 300 370
+exit 580 370
+floor 20,370 620,370
+floor 20,240 620,240
+wall 500 240 370 pillar
+ladder 40 240 370
+lock 240 240 3 3 1,2,3 wall 1
+enemy 30 400 196 left 0 0
+enemy 4 100 193 right 100 3
+item ammo5 200 367
+enemy 21 350 0 right 1 4
+)Q3L"},
+  {"086", R"Q3L(quagmire3-level 1
 name Turret Run
 background 41
 start 60 370
@@ -1465,8 +1507,9 @@ item ammo5 150 367
 item ammo5 400 367
 enemy 26 240 200 right 0 0
 enemy 26 140 200 right 6 0
+enemy 7 200 246 right 1 1
 )Q3L"},
-  {"088", R"Q3L(quagmire3-level 1
+  {"087", R"Q3L(quagmire3-level 1
 name Bombs Away
 background 41
 start 60 370
@@ -1478,8 +1521,10 @@ enemy 24 0 30 right 1 0
 enemy 8 300 367 right 20 25
 enemy 8 420 367 right 40 25
 item ammo5 600 367
+enemy 7 400 256 right 1 1
+enemy 21 560 0 right 1 4
 )Q3L"},
-  {"089", R"Q3L(quagmire3-level 1
+  {"088", R"Q3L(quagmire3-level 1
 name Gas Leak
 background 41
 start 60 390
@@ -1498,6 +1543,19 @@ enemy 1 400 190 right 1 20
 item fuel 150 385.5
 item ammo5 200 387
 item points 100 283
+)Q3L"},
+  {"089", R"Q3L(quagmire3-level 1
+name Friendly Fire
+background 42
+start 60 240
+exit 60 370
+floor 20,370 620,370
+floor 20,240 620,240
+ladder 600 240 370
+enemy 30 300 326 left 0 0
+enemy 31 600 196 left 8 6
+enemy 9 450 365 right 2 0
+item ammo5 150 237
 )Q3L"},
   {"090", R"Q3L(quagmire3-level 1
 name Launch Pad
@@ -1521,6 +1579,7 @@ item life 105 153
 enemy 26 470 330 left 4 0
 enemy 26 530 330 left 10 0
 enemy 26 582 330 left 16 0
+enemy 7 400 256 right 1 1
 )Q3L"},
   {"091", R"Q3L(quagmire3-level 1
 name Everything Must Go
@@ -1542,6 +1601,7 @@ enemy 10 300 166 right 3 0
 item ammo5 150 377
 item ammo5 400 267
 item fullhealth 600 153
+enemy 23 350 240 left 2 5
 )Q3L"},
   {"092", R"Q3L(quagmire3-level 1
 name Pressure Cooker
@@ -1561,6 +1621,8 @@ enemy 10 320 196 right 3 0
 enemy 10 440 196 right 4 0
 enemy 10 250 96 right 3 0
 enemy 10 380 96 right 4 0
+enemy 7 300 296 right 1 1
+enemy 1 300 280 right 1 20
 )Q3L"},
   {"093", R"Q3L(quagmire3-level 1
 name Hall of Fame
@@ -1598,6 +1660,7 @@ enemy 9 320 245 right 2 0
 enemy 9 440 245 right 2 0
 enemy 31 20 326 right 6 5
 item ammo5 100 367
+enemy 21 500 0 right 1 4
 )Q3L"},
   {"095", R"Q3L(quagmire3-level 1
 name Mansion
@@ -1655,6 +1718,9 @@ ladder 480 120 210
 ladder 220 60 120
 item ammo5 300 297
 item fullhealth 550 203
+enemy 27 580 190 left 0 0
+enemy 7 300 126 right 1 1
+enemy 1 350 290 left 1 20
 )Q3L"},
   {"097", R"Q3L(quagmire3-level 1
 name Last Light
@@ -1672,6 +1738,7 @@ enemy 31 300 86 left 8 6
 enemy 32 480 86 left 3 0 q:How do you leave a level?|Fall off the edge|Lose all your lives|Through the exit
 item ammo5 150 367
 item ammo5 450 247
+enemy 28 600 300 left 0 0
 )Q3L"},
   {"098", R"Q3L(quagmire3-level 1
 name The Long Way Up
@@ -1699,6 +1766,9 @@ item points 355 248
 enemy 26 510 350 left 0 0
 enemy 26 582 350 left 8 0
 enemy 26 220 170 left 0 0
+wall 620 40 110 pillar
+enemy 17 616 33 right 1 1
+enemy 6 300 381 right 50 3
 )Q3L"},
   {"099", R"Q3L(quagmire3-level 1
 name The Twins' Last Stand
@@ -1739,6 +1809,9 @@ enemy 31 20 346 right 10 8
 item ammo5 600 307
 item points 340 143
 sign 140 390 1 Climb!
+enemy 21 200 0 right 1 4
+enemy 21 470 0 right 1 5
+enemy 7 200 236 right 1 1
 )Q3L"},
   {"101", R"Q3L(quagmire3-level 1
 name Sammy Awakes

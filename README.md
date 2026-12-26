@@ -40,6 +40,58 @@ Sammy's sounds are 8-bit at 11 or 22 kHz; played at 44.1/48 kHz they are read wi
 gently filtered at just under half their own rate, as the Mac's output did, so they don't pick up a gritty buzz. The
 Switch opens its sound at its own 48 kHz stereo with a longer buffer, so the sound never runs dry between frames.
 
+## The zombie (enemy 27, Quagmire 3's own)
+
+Placed as its gravestone (20 x 20, on a floor; the stone never goes). When Sammy comes within 120 px of it, on about its
+level (the setting: x10 px), the zombie rises out of the ground in front of the stone (0.8 s, with a groan) and
+shuffles after him along its floor at 20 px a second, moaning now and then. Its touch slows him (his steps and jumps
+go half as far while it touches and for 1.5 s after; he turns a sickly green) and drains him (1 health every 4
+ticks, about 7 a second), with a moan as it grabs. Rocks to its body only make it stagger back; a rock to its head
+(its top 13 px) puts it down, and it sinks back into the ground: 5 s later it can rise again. A level throw from 70-100
+px away is a headshot; closer, rocks fly past. Art: `quagmire_art.inc` "zombie" (the artist's 6 frames, 24 x 36, and
+the stone); sounds 480-484 (`src/zombie_sounds.inc`, from the recording supplied for it: rising, two moans, the
+grab, its end), on the ninja's three voices.
+
+## Back a level by the start teleporter (as in Sammy)
+
+As in the original, X under the start teleporter's dome beams Sammy back to the level before, except on level 1
+and on the checkpoint levels (6, 11, 16 ...: you can't go back past a checkpoint). He beams in under that level's
+exit, with the level fresh (its items all back), and keeps his score, lives, health, gas and rocks; through the
+exit again, he is on to the level he left, fresh too. So it also resets a level's items, which stops some soft
+locks. (Between levels on the Switch: the same blur and crossfade.)
+
+## The angel (enemy 28, Quagmire 3's own)
+
+She flies anywhere (floors don't stop her), drifting about the level at her ease, bobbing as her wings beat. When
+Sammy is within half a level (320 px) she floats after him, slower than he runs (45 px a second; 22 drifting),
+singing phrase after phrase (sounds 490-499, `src/angel_sounds.inc`: the singing supplied for her, cut at its breaths
+into ten phrases, kept in tune). Her singing is quiet half a level off and grows louder, with more echo, as she nears
+(`Sound::angelVoice`, set each frame from the nearest singing angel; the echo is on her voice alone). Within 70 px of
+her he weakens (60 health a second); touching her he drains (150 a second, a little more than the 120 of Sammy's own
+enemies' touch). Shot, she cries out (sound 489, the
+recording supplied for it), which cuts her singing off. A rock makes her fade out and come back at the far side of the level from him; she drifts 3 s before she
+sings again. She can't be killed, only driven off, and is worth no points. Art: `quagmire_art.inc` "angel" (the
+artist's 6 frames, 24 x 40). Placed anywhere in the air.
+
+## The item reset button (Quagmire 3's own)
+
+A sign whose text is `[reset]` is drawn green and is the item reset button: X at it (as reading a sign) puts every
+item of the level back where it was, each in a puff, with no message. For levels that can't be finished once their
+items are gone. Use it sparingly: a puzzle piece for where it's truly needed, mainly a checkpoint level (no going
+back) or where going back a level and returning would be a faff or impossible. Most levels can be reset by going
+back through the start teleporter, so most shouldn't have one. (None in the campaign yet.)
+
+## Between levels (Switch)
+
+When Sammy has beamed out, the last picture of the level blurs over 0.3 s (the next level loads behind it, so its
+loading isn't seen), then crossfades into the new level over 0.4 s.
+
+## The level drawn 16:9 (Switch)
+
+On the Switch the level is drawn 854 px wide with its background continued at the sides (`Look::setWide`): what
+moves past the level's 640 px - a bat flying off, the witch - is still seen at the sides of the screen, as far as
+the screen goes. (Everything in `look.cpp` is drawn through wrappers that move it into the wider picture.)
+
 ## The ninja scroll (Quagmire 3's own)
 
 An item (`item scroll x y`): picking it up turns Sammy into the ninja for 30 seconds, in a puff of smoke, in Sammy's

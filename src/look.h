@@ -17,7 +17,11 @@ struct Look {
     int tw[kTexMax] = {}, th[kTexMax] = {};
     static const char* backgroundName(int n);                // "" for Sammy's own (1-10)
     int sheet(const char* name) const;                     // index of a sheet by name, or -1
-    SDL_Texture* screen = nullptr;              // the 640 x 480 picture
+    SDL_Texture* screen = nullptr;              // the 640 x 480 picture (on the Switch: wider, the level ox in from its left)
+    int ox = 0;                                 // (Switch) where the level starts in that wider picture
+    void setWide(int side);                     // (Switch) draw the level with `side` px more on each side, so what
+                                                // moves past the level's edge is still seen on a 16:9 screen
+    SDL_Rect levelSrc() const { return SDL_Rect{ox, 0, kLevelW, kLevelH}; }   // the level's own 640 x 480 in it
     bool init(SDL_Renderer* ren);
     void begin();                               // draw into the 640 x 480 picture
     void end();                                 // back to the window

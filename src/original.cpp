@@ -114,6 +114,7 @@ OrigLevel buildOrig(const Level& L, int lvl) {
     for (size_t i = 0; i < L.signs.size(); i++) {
         const Sign& g = L.signs[i];
         if (i >= (size_t)kMaxSigns) { problem("more than 5 signs"); break; }
+        if (g.isReset()) problem("an item reset button (Quagmire 3's own)");
         int p = platAt(g.x + 4, g.y, 8);
         if (p < 0) { problem("a sign is not over a floor"); continue; }
         e.word((int)i + 1); e.word((int)i + 1); e.word(g.type); e.word(p); e.word(R(g.x)); e.call(J_SIGN);
@@ -143,6 +144,8 @@ OrigLevel buildOrig(const Level& L, int lvl) {
         if (robotType(n.type)) { problem(who + ": Quagmire 3's own, not in Sammy"); continue; }
         if (n.type == 10) { problem(who + ": from the first Quagmire, not in Sammy"); continue; }
         if (n.type == 26) { problem(who + ": Quagmire 3's own ninja, not in Sammy"); continue; }
+        if (n.type == 27) { problem(who + ": Quagmire 3's own zombie, not in Sammy"); continue; }
+        if (n.type == 28) { problem(who + ": Quagmire 3's own angel, not in Sammy"); continue; }
         if (!enemyPlaceTable(n.type, n.w6, a, b, c) && !rawY(n.type) && n.type != 21) { problem(who + ": Sammy's levels can't place this kind"); continue; }
         int arg = enemyPlatArg(n, plats, &bars, &wallsNo);
         if (arg < 0) { problem(who + (n.type == 18 ? " is not on a bar" : n.type == 17 ? " has no wall for its nest" : n.type == 20 ? " is not on the side of a wall" : " is not standing on a floor")); continue; }

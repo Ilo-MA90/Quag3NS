@@ -53,6 +53,8 @@ struct Foe {
     int slot = 1;
     Plat plat;                                      // the floor it walks on (Sammy's platform index)
     std::vector<Stamp> stamps;                      // drawn into the background
+    unsigned char alpha = 255;                      // (Quagmire 3) how solid it is drawn (the angel fades)
+    short w36 = 0;                                  // (Quagmire 3) the angel's own clock (her wings and bob)
     bool xOn = false; QR xf, xr;                    // an extra sprite drawn each frame (a bomb, a thrown axe, a shot)
     bool yOn = false; QR yf, yr;                    // a second one (the turret's damage)
     bool beam = false; QR beamR;                    // the electric beam (type 4)
@@ -89,6 +91,7 @@ struct FoeWorld {
     const std::vector<QR>* twins = nullptr; std::vector<char>* twinZap = nullptr;
     const std::vector<QR>* hunters = nullptr; std::vector<char>* hunterHit = nullptr;   // (Quagmire 3) the blue hunters' boxes; set when a mine gets one   // (Quagmire 3) the red twins' boxes; set when a beam zaps one
     bool samInvinc = false;                // Sammy is invincible (an invincibility bottle): enemies can't hurt him
+    int* samSlow = nullptr;                // (Quagmire 3) a zombie's touch: ticks Sammy stays slowed
     int boss = 0;                  // Sammy's -$16A (only the demon uses it outside the last level)
     uint32_t rng = 12345;
     int random(int n);             // Sammy's Random(n): 1..n

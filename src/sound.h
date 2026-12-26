@@ -13,6 +13,9 @@ void stopIntro();
 // another fades the old one out over fadeOut seconds and starts the new one from its beginning, fading in over fadeIn.
 enum { kMusicNone = -1, kMusicTitle = 0 };
 void music(int id, float fadeOut = 3.0f, float fadeIn = 0.3f);
+// (Quagmire 3) how near the nearest singing angel is: 0 (half a level away, or none) .. 1 (upon him); her singing is
+// louder and echoes more the nearer she is
+void angelVoice(float nearness);
 void stopAll();
 void setMuted(bool m);
 bool muted();

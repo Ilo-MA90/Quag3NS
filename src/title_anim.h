@@ -11,7 +11,27 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#ifdef NINJA_EL
+#include "ninja_title.inc"            // (Ninja El's title: the same moving parts, where its picture has them)
+#else
 #include "title_anim.inc"
+#endif
+// where the moving parts are (a title's layers can say otherwise)
+#ifndef TITLE_MIST_Y
+#define TITLE_MIST_Y 278
+#endif
+#ifndef TITLE_GLINT_X0
+#define TITLE_GLINT_X0 150
+#define TITLE_GLINT_X1 640
+#endif
+#ifndef TITLE_RIPPLE_X
+#define TITLE_RIPPLE_X 851
+#define TITLE_RIPPLE_Y 381
+#define TITLE_RIPPLE_CLIP 378
+#endif
+#ifndef TITLE_DRIFT_MAXY
+#define TITLE_DRIFT_MAXY 300
+#endif
 #include "qoi.h"
 
 namespace titleanim {
@@ -84,7 +104,7 @@ public:
         for (auto& d : drift) {
             float age = std::fmod(s + d.life0, 20.0f), a = std::pow(std::sin(3.14159265f * age / 20), 2.0f) * d.br;
             float x = d.x - d.v * (age - 10), y = d.y + d.v * d.ang * (age - 10);
-            float fade = std::min(1.0f, std::max(0.0f, (300 - y) / 25));
+            float fade = std::min(1.0f, std::max(0.0f, (TITLE_DRIFT_MAXY - y) / 25));
             if (x < 1 || x > 958 || y < 1) continue;
             SDL_SetRenderDrawColor(ren, 242, 247, 255, (Uint8)(255 * std::min(1.0f, a * 1.6f) * fade));
             SDL_FRect p{x - (d.big ? 1.0f : 0.5f), y - (d.big ? 1.0f : 0.5f), d.big ? 2.0f : 1.0f, d.big ? 2.0f : 1.0f}; SDL_RenderFillRectF(ren, &p);
@@ -121,7 +141,7 @@ public:
             if (g < 1) {
                 float fade = std::sin(1.5707963f * std::min(g / 0.25f, 1.0f)) * std::pow(1 - g, 1.3f);
                 SDL_SetRenderTarget(ren, glintT); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren);
-                float bx = 150 + g * 490 - lm->x;
+                float bx = TITLE_GLINT_X0 + g * (TITLE_GLINT_X1 - TITLE_GLINT_X0) - lm->x;
                 SDL_FRect br{bx - 24, -120, 48, (float)lm->h + 240}; SDL_RenderCopyExF(ren, glintBand, nullptr, &br, 31.0, nullptr, SDL_FLIP_NONE);
                 SDL_SetTextureBlendMode(lm->t, SDL_BLENDMODE_MOD); SDL_RenderCopy(ren, lm->t, nullptr, nullptr);
                 SDL_SetRenderTarget(ren, canvas);
@@ -130,20 +150,23 @@ public:
         }
         // the horizon breathes
         blit("glow", 0, 0, (Uint8)(255 * (0.22f + 0.22f * std::sin(TAU * s / 5))), SDL_BLENDMODE_ADD);
+        // (Ninja El) the moon's glow swells and fades; the castle's windows flicker
+        blit("moonglow", 0, 0, (Uint8)(255 * (0.55f + 0.45f * std::sin(TAU * s / 7))), SDL_BLENDMODE_ADD);
+        blit("lights", 0, 0, (Uint8)(255 * 0.35f * (0.75f + 0.15f * std::sin(TAU * s / 0.9f) + 0.1f * std::sin(TAU * s / 0.37f + 1.3f))), SDL_BLENDMODE_ADD);
         // mist creeping along it
         if (const Layer* m = get("mist")) {
             float mo = std::fmod(s * 12, 1920.0f);
             SDL_SetTextureBlendMode(m->t, SDL_BLENDMODE_BLEND); SDL_SetTextureAlphaMod(m->t, (Uint8)(255 * 0.24f));
-            for (float x0 : {-mo, 1920 - mo}) { SDL_FRect d{x0, 278, 1920, 96}; SDL_RenderCopyF(ren, m->t, nullptr, &d); }
+            for (float x0 : {-mo, 1920 - mo}) { SDL_FRect d{x0, (float)TITLE_MIST_Y, 1920, 96}; SDL_RenderCopyF(ren, m->t, nullptr, &d); }
         }
         // now and then, one faint ripple from the figure
         if (s > nextRipple) { rippleAt = nextRipple; nextRipple += 15 + std::fmod(rippleAt * 7.31f, 10.0f); }
         if (const Layer* rp = get("ripple")) { float q = (s - rippleAt) / 4.0f;
             if (q >= 0 && q < 1) {
                 float rx = 30 + q * 90, ry = rx * 0.16f, a = (1 - q) * std::sin(1.5707963f * std::min(q / 0.15f, 1.0f)) * 0.07f;
-                SDL_Rect clip{0, 378, 960, 162}; SDL_RenderSetClipRect(ren, &clip);
+                SDL_Rect clip{0, TITLE_RIPPLE_CLIP, 960, 540 - TITLE_RIPPLE_CLIP}; SDL_RenderSetClipRect(ren, &clip);
                 SDL_SetTextureBlendMode(rp->t, SDL_BLENDMODE_ADD); SDL_SetTextureAlphaMod(rp->t, (Uint8)(255 * std::min(1.0f, a)));
-                SDL_FRect d{851 - rx * 1.03f, 381 - ry * 1.10f, rx * 2.06f, ry * 2.2f}; SDL_RenderCopyF(ren, rp->t, nullptr, &d);
+                SDL_FRect d{TITLE_RIPPLE_X - rx * 1.03f, TITLE_RIPPLE_Y - ry * 1.10f, rx * 2.06f, ry * 2.2f}; SDL_RenderCopyF(ren, rp->t, nullptr, &d);
                 SDL_RenderSetClipRect(ren, nullptr); } }
         // Press Start: a slow, deep pulse
         { float k = 0.5f + 0.5f * std::cos(TAU * s / 3.33f); float p = 0.28f + 0.72f * std::pow(k, 1.6f);

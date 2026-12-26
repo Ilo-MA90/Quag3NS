@@ -9,6 +9,27 @@
 #include "sammy_art.inc"
 #include "q3_backgrounds.inc"
 #include "quagmire_art.inc"
+static const int kNinjaScrollTicks = 900;                            // (the scroll's 30 s, as world.cpp)
+
+// (Switch) on the wide picture everything is drawn ox to the right of where the level says: these do it for every
+// drawing call in this file (the macros below send them here; a name in brackets is the real SDL call)
+static int gOx = 0;
+static int lookCopy(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* s, const SDL_Rect* d) { if (!d || !gOx) return (SDL_RenderCopy)(r, t, s, d); SDL_Rect e = *d; e.x += gOx; return (SDL_RenderCopy)(r, t, s, &e); }
+static int lookCopyF(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* s, const SDL_FRect* d) { if (!d || !gOx) return (SDL_RenderCopyF)(r, t, s, d); SDL_FRect e = *d; e.x += gOx; return (SDL_RenderCopyF)(r, t, s, &e); }
+static int lookCopyEx(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* s, const SDL_Rect* d, double an, const SDL_Point* c, SDL_RendererFlip fl) { if (!d || !gOx) return (SDL_RenderCopyEx)(r, t, s, d, an, c, fl); SDL_Rect e = *d; e.x += gOx; return (SDL_RenderCopyEx)(r, t, s, &e, an, c, fl); }
+static int lookCopyExF(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* s, const SDL_FRect* d, double an, const SDL_FPoint* c, SDL_RendererFlip fl) { if (!d || !gOx) return (SDL_RenderCopyExF)(r, t, s, d, an, c, fl); SDL_FRect e = *d; e.x += gOx; return (SDL_RenderCopyExF)(r, t, s, &e, an, c, fl); }
+static int lookFill(SDL_Renderer* r, const SDL_Rect* q) { if (!q || !gOx) return (SDL_RenderFillRect)(r, q); SDL_Rect e = *q; e.x += gOx; return (SDL_RenderFillRect)(r, &e); }
+static int lookLine(SDL_Renderer* r, int x1, int y1, int x2, int y2) { return (SDL_RenderDrawLine)(r, x1 + gOx, y1, x2 + gOx, y2); }
+static int lookPoint(SDL_Renderer* r, int x, int y) { return (SDL_RenderDrawPoint)(r, x + gOx, y); }
+static int lookClip(SDL_Renderer* r, const SDL_Rect* q) { if (!q || !gOx) return (SDL_RenderSetClipRect)(r, q); SDL_Rect e = *q; e.x += gOx; return (SDL_RenderSetClipRect)(r, &e); }
+#define SDL_RenderCopy lookCopy
+#define SDL_RenderCopyF lookCopyF
+#define SDL_RenderCopyEx lookCopyEx
+#define SDL_RenderCopyExF lookCopyExF
+#define SDL_RenderFillRect lookFill
+#define SDL_RenderDrawLine lookLine
+#define SDL_RenderDrawPoint lookPoint
+#define SDL_RenderSetClipRect lookClip
 #include <cstring>
 
 int Look::sheet(const char* name) const {
@@ -65,6 +86,10 @@ bool Look::init(SDL_Renderer* ren) {
         if (!q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm"))) sammyColours(px, a.w, 0, 0, a.w, a.h);
         else if (!q && !std::strcmp(a.name, "misc")) {
             sammyColours(px, a.w, 4, 0, std::min(a.w, 29), std::min(a.h, 32));
+            for (int y = 0; y < std::min(a.h, 32); y++) for (int x = 4; x < std::min(a.w, 29); x++) {   // (Quagmire 3) the life icon's
+                Uint8* p = &px[((size_t)y * a.w + x) * 4];                                              // border: rusty red, not cyan
+                if (p[3] && p[0] == 0 && p[1] == 255 && p[2] == 255) { p[0] = 168; p[1] = 58; p[2] = 36; }
+            }
             for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {     // (Quagmire 3) his rock (misc 0,0 - 4,4; the status bar's
                 Uint8* p = &px[((size_t)y * a.w + x) * 4]; if (!p[3]) continue;   // dots too): classic grey, light and dark,
                 if (p[0] == 0x33 && p[1] == 0xcc && p[2] == 0xff) { p[0] = p[1] = p[2] = 184; }   // so it shows on dark and light
@@ -114,8 +139,14 @@ bool Look::init(SDL_Renderer* ren) {
     return true;
 }
 
-void Look::begin() { SDL_SetRenderTarget(r, screen); SDL_RenderSetScale(r, 1, 1); SDL_RenderSetClipRect(r, nullptr); }
-void Look::end() { SDL_SetRenderTarget(r, nullptr); }
+void Look::begin() { SDL_SetRenderTarget(r, screen); SDL_RenderSetScale(r, 1, 1); (SDL_RenderSetClipRect)(r, nullptr); gOx = ox; }
+void Look::end() { SDL_SetRenderTarget(r, nullptr); gOx = 0; }
+void Look::setWide(int side) {
+    SDL_Texture* w = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, kLevelW + 2 * side, kLevelH);
+    if (!w) return;                                                  // (stays 640 wide: what moves past the edge isn't seen)
+    if (screen) SDL_DestroyTexture(screen);
+    screen = w; ox = side; SDL_SetTextureScaleMode(screen, SDL_ScaleModeNearest);
+}
 
 void Look::blit(int sheet, int sx, int sy, int w, int h, float dx, float dy, bool flip, Uint8 alpha) {
     if (!tex[sheet]) return;
@@ -130,7 +161,7 @@ void Look::background(int n) {
     char nm[8]; snprintf(nm, sizeof nm, "bg%d", std::max(1, std::min(kBackgroundCount, n)));
     int i = sheet(nm);
     if (i < 0 || !tex[i]) return;
-    for (int y = 0; y < kLevelH; y += th[i]) for (int x = 0; x < kLevelW; x += tw[i]) { SDL_Rect d{x, y, tw[i], th[i]}; SDL_RenderCopy(r, tex[i], nullptr, &d); }
+    for (int y = 0; y < kLevelH; y += th[i]) for (int x = -((ox + tw[i] - 1) / tw[i]) * tw[i]; x < kLevelW + ox; x += tw[i]) { SDL_Rect d{x, y, tw[i], th[i]}; SDL_RenderCopy(r, tex[i], nullptr, &d); }   // (on the Switch: the sides too)
 }
 
 // The background breathing and the mist over it (tried out on six backgrounds before it went in): the strength
@@ -265,7 +296,9 @@ void Look::bar(const Bar& b, Uint8 a) {
 // A sign (Sammy's info terminal, CODE 2 $437E): a little 8 x 9 terminal, blue, red or green, 44 px above its floor
 void Look::sign(const Sign& g, Uint8 a) {
     int t = std::max(1, std::min(3, g.type)), x = (int)std::lround(g.x), y = (int)std::lround(g.y);
+    if (g.isReset() && tex[MISC]) SDL_SetTextureColorMod(tex[MISC], 120, 255, 140);   // (Quagmire 3) the item reset button: a sign, but green
     piece(MISC, mkRect(28 + 9 * (t - 1), 55, 36 + 9 * (t - 1), 64), mkRect(x, y - 44, x + 8, y - 35), a);
+    if (g.isReset() && tex[MISC]) SDL_SetTextureColorMod(tex[MISC], 255, 255, 255);
 }
 
 // The code lock's buttons (CODE 2 $4228): 11 x 12, 14 px apart, 64 px above the floor; each in its colour, grey while
@@ -372,6 +405,13 @@ void Look::tint(int mode) {                                         // every she
 }
 void Look::sammy(const Sammy& s, Uint8 a) {
     if (s.dead) return;
+    for (auto& q : s.puffs) {                                       // (Ninja El) where enemies come in, or go
+        SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+        int k = 18 - q.t; float sp = 1 + k / 10.0f; Uint8 al = (Uint8)(a * 0.62f * q.t / 18);
+        static const int P[5][2] = {{0, 0}, {-7, 4}, {7, 4}, {-4, -7}, {5, -6}};
+        for (auto& o : P) { int rad = 3 + k; SDL_SetRenderDrawColor(r, 220, 220, 228, al);
+            SDL_Rect b{(int)(q.x + o[0] * sp) - rad, (int)(q.y + o[1] * sp) - rad, rad * 2, rad * 2}; SDL_RenderFillRect(r, &b); }
+    }
     if (s.nPuffT > 0) {                                            // (Quagmire 3) the ninja scroll's puff of smoke, as he changes
         SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
         int k = 18 - s.nPuffT; float sp = 1 + k / 10.0f; Uint8 al = (Uint8)(a * 0.62f * s.nPuffT / 18);
@@ -381,10 +421,11 @@ void Look::sammy(const Sammy& s, Uint8 a) {
     }
     if (s.ninjaT > 0) {                                            // (Quagmire 3) the ninja scroll: he is the ninja, in Sammy's colours
         int sh = sheet("ninjap"); if (sh < 0 || !tex[sh]) return;
-        if (s.ninjaT < 90 && (s.ninjaT / 4) % 2) a = (Uint8)(a / 2);   // (his last three seconds: he flickers)
+        if ((s.ninjaT < 90 || s.safeT > 0) && (s.ninjaT / 4 + s.safeT / 4) % 2) a = (Uint8)(a / 2);   // (his last three seconds, or just back: he flickers)
         int cx = (int)std::lround(s.nx), b = (int)std::lround(s.ny);
         SDL_Rect src{s.nFrame * 20, s.face ? 0 : 40, 20, 40}, dst{cx - 10, b - 40, 20, 40};
         SDL_SetTextureAlphaMod(tex[sh], a); SDL_RenderCopy(r, tex[sh], &src, &dst); SDL_SetTextureAlphaMod(tex[sh], 255);
+        if (s.ninjaT > kNinjaScrollTicks) return;                  // (Ninja El: no time limit, no bar)
         SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);        // his time: a bar over his head that empties
         SDL_SetRenderDrawColor(r, 0, 0, 0, (Uint8)(a * 0.7f)); SDL_Rect bk{cx - 11, b - 47, 22, 4}; SDL_RenderFillRect(r, &bk);
         SDL_SetRenderDrawColor(r, 170, 110, 240, a); SDL_Rect bar{cx - 10, b - 46, std::max(1, 20 * s.ninjaT / 900), 2}; SDL_RenderFillRect(r, &bar);
@@ -398,7 +439,9 @@ void Look::sammy(const Sammy& s, Uint8 a) {
     if (sw > 0 && sh > 0 && dw > 0 && dh > 0 && tex[ROBOT]) {
         SDL_Rect src{fr.l, fr.t, sw, sh}, dst{s.r.l, s.r.t, dw, dh};
         SDL_SetTextureAlphaMod(tex[ROBOT], a);
-        SDL_RenderCopyEx(r, tex[ROBOT], &src, &dst, 0, nullptr, s.face ? SDL_FLIP_NONE : SDL_FLIP_HORIZONTAL);
+        if (s.slowT > 0) SDL_SetTextureColorMod(tex[ROBOT], 170, 235, 150);   // (Quagmire 3: a zombie's touch, a sickly green)
+    SDL_RenderCopyEx(r, tex[ROBOT], &src, &dst, 0, nullptr, s.face ? SDL_FLIP_NONE : SDL_FLIP_HORIZONTAL);
+    if (s.slowT > 0) SDL_SetTextureColorMod(tex[ROBOT], 255, 255, 255);
         SDL_SetTextureAlphaMod(tex[ROBOT], 255);
     }
     // the rotor (CODE 3 $1136): blades centred over his (narrowed) box, 6 px above his head; the mast as it rises
@@ -439,7 +482,7 @@ void Look::foeBack(const Foe& f, Uint8 a) {
 }
 void Look::foe(const Foe& f, Uint8 a) {
     int sh = foeSheet(f.type);
-    if (f.visible()) piece(sh, f.f, f.r, a);
+    if (f.visible()) piece(sh, f.f, f.r, (Uint8)(a * f.alpha / 255));
     if (f.yOn) piece(sh, f.yf, f.yr, a);
     if (f.xOn) piece(sh, f.xf, f.xr, a);
 }
@@ -519,5 +562,5 @@ void Look::hud(const Sammy* s) {
     if (gas > 0) { SDL_Rect g{153, 409, std::min(66, gas / 10), 15}; SDL_SetRenderDrawColor(r, 0, 255, 0, 255); SDL_RenderFillRect(r, &g); }
     for (int i = 0; i < (s ? std::min(3, s->lives) : 3); i++) blit(MISC, 4, 0, 25, 32, 240.0f + 30 * i, 406);
     int ammo = s ? s->ammo : kAmmoStart;
-    for (int i = 0; i < std::min(10, ammo); i++) blit(MISC, 0, 0, 4, 4, 379.0f + 12 * (i % 5), 414.0f + 10 * (i / 5));
+    for (int i = 0; i < std::min(10, ammo); i++) blit(MISC, 0, 0, 4, 4, 379.0f + 12 * (i % 5), 414.0f + 10 * (i / 5));   // (Quagmire 3 carries at most 10)
 }
