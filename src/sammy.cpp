@@ -88,6 +88,9 @@ static bool trapCheck(Sammy& s, int f, QR rr) {
     }
     return found;
 }
+static int gBarHold = 0;                                         // (Params::barHold, set each tick)
+// (Quagmire 3) hanging from a bar he caught a moment ago, or with the key that caught it still down: he holds on
+static bool barHeld(const Sammy& s) { return s.onBar && gBarHold > 0 && (s.barLock > 0 || !s.barFresh); }
 bool sammyTrap(Sammy& s, int f, QR r) { return trapCheck(s, f, r); }
 
 // CODE 2 $624C: has Sammy rolled off the end of what he stands on? (never while the rotor is up). Hanging from a
@@ -100,8 +103,13 @@ static bool offEdge(const Level& L, Sammy& s) {
         QR hand = s.face == 0 ? mkRect(n.l + 3, n.t - 11, n.l + 9, n.t) : mkRect(n.r - 9, n.t - 11, n.r - 3, n.t);
         if (s.plat >= 0 && s.plat < (int)s.bars.size()) {
             const Bar& b = s.bars[s.plat];
-            if (hand.l > (int)std::lround(b.r) || hand.r < (int)std::lround(b.l)) s.onBar = false;
+            const int br = (int)std::lround(b.r), bl = (int)std::lround(b.l);
+            if (hand.l > br || hand.r < bl) {
+                if (s.barLock > 0 && gBarHold > 0) { int d = hand.l > br ? br - hand.l : bl - hand.r; s.r.l += d; s.r.r += d; }   // (Quagmire 3: not yet)
+                else s.onBar = false;
+            }
         }
+        if (s.barLock > 0 && gBarHold > 0) { s.stackJunk = false; return false; }
         bool junk = s.stackJunk; s.stackJunk = false;              // (just after the jump routine was called from the roll,
         return junk;                                               //  that stack byte is part of an address: "off")
     }
@@ -144,7 +152,7 @@ static bool landed(const Level& L, Sammy& s) {
             const Bar& b = s.bars[i]; int bl = (int)std::lround(b.l), br = (int)std::lround(b.r), by = (int)std::lround(b.y);
             int hand = s.r.t - s.armT + 4, was = s.pr.t - s.armT + 4;
             if (s.r.l > bl && s.r.r < br && was <= by && hand >= by) {
-                grab = true; s.onBar = true; s.sounds.push_back(455);
+                grab = true; s.onBar = true; s.sounds.push_back(455); s.barLock = gBarHold; s.barFresh = false;
                 int h = s.r.b - s.r.t; s.r.t = (short)(by + 6); s.r.b = (short)(s.r.t + h);
                 s.armT = 11; s.plat = (int)i; s.pk = PK_BAR; got = true;
             }
@@ -310,9 +318,11 @@ static int launchJt(const Level& L, const Sammy& s) {
 static void startJump(const Level& L, Sammy& s) { s.st = 11; s.sub = 1; s.jumped = true; s.jumpJt = std::min(1, launchJt(L, s) - 6); }
 static void keyJump(const Level& L, Sammy& s, const Params& P) {                // CODE 2 $7034
     if (s.rotor) return;
+    if (s.st == 0 && barHeld(s)) return;                         // (Quagmire 3: just caught, he holds on)
     if (s.st == 0) { s.st = 7; s.sub = 1; s.onBar = false; return; }   // (jumping from a bar lets go of it)
     bool off = offEdge(L, s);                                     // (Sammy always does the edge check here, whatever the state:
     if (s.st == 5 && !off) {                                      //  it is how he notices he has left a wall's top in the air)
+        if (barHeld(s)) return;
         if (s.sub > 4 && s.onBar) s.onBar = false;
         if (s.sub > 4) startJump(L, s); else s.jumpBuf = true;
         return;
@@ -816,6 +826,7 @@ static void keyExtra(Sammy& s, int mode = 0) {                    // CODE 2 $712
         s.armT = 1; s.armR = mkRect(s.r.l, s.r.t - 5, s.r.r, s.r.t); done = true; s.armUp = true;
     }
     // hanging from a bar: let go (he drops)
+    if (!done && s.health > 0 && s.st == 0 && s.onBar && barHeld(s)) done = true;   // (Quagmire 3: just caught, he holds on)
     if (!done && s.health > 0 && s.st == 0 && s.onBar) {
         s.onBar = false; if (s.armT < 20) s.armT += 20;
         s.st = 7; s.sub = 10; s.jt = 9; done = true; s.sounds.push_back(455);
@@ -910,13 +921,15 @@ static void statusBar(Sammy& s) {
 static void syncOld(Sammy& s);
 // one of Sammy's ticks (30 a second), in the original's order (CODE 5 $6B96)
 void sammyTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
-    gMomentum = P.momentum; gPickReach = P.pickReach;
+    gMomentum = P.momentum; gPickReach = P.pickReach; gBarHold = P.barHold;
     s.shotPower = in.power;
     s.pr = s.r;                                                   // where he was last drawn
     s.throwNow = false; s.lifeLost = false; s.pickNow = false; s.teleportNow = false; s.stackJunk = false;
     if (s.boost > 0) s.boost = std::max(0, s.boost - 2);
     if (s.edgeT < 99) s.edgeT++;
     const bool jump = in.jumpHeld || s.qJump, fire = in.fireHeld || s.qFire, extra = in.rotorHeld || s.qRotor, hat = in.hatHeld || s.qHat;
+    if (!s.onBar) { s.barLock = 0; s.barFresh = true; }           // (Quagmire 3: the bar hold, counted down once a tick)
+    else { if (s.barLock > 0) s.barLock--; if (!jump && !extra && !hat) s.barFresh = true; }
     s.qJump = s.qFire = s.qRotor = s.qHat = false;
     // the mouse button (CODE 5 $665E -> CODE 2 $7A28): raise the arm, or throw while aiming
     if (fire && s.fireOK && s.ammo > 0) {

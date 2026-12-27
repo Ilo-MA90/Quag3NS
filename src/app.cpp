@@ -98,7 +98,7 @@ struct App {
     int itemType = ITEM_HEALTH;                            // item the Items tool places
     static constexpr int kItemPalette[] = {ITEM_HEALTH, ITEM_FULLHEALTH, ITEM_LIFE, ITEM_POINTS, ITEM_POISON, ITEM_DEADLY, ITEM_HALFSCORE,
                                            ITEM_ZEROSCORE, ITEM_AMMO5, ITEM_AMMO3, ITEM_FUEL, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY};
-    static constexpr int kItemPaletteN = 13;
+    static constexpr int kItemPaletteN = (int)(sizeof kItemPalette / sizeof kItemPalette[0]);
     Uint32 lastClickT = 0; float lastClickX = -99, lastClickY = -99;
     bool renaming = false; std::string nameEdit; int signEdit = -1;   // signEdit: the sign whose message is being typed
     int quizEdit = -1, quizStep = 0; std::vector<std::string> quizDraft;   // a white twin's question being typed: which one, which part
@@ -159,6 +159,7 @@ struct App {
         P = Params();
         if (fs::exists(paramsPath)) { std::string t = readFile(paramsPath); ::loadParams(t, P); if (t.find("settings v2") == std::string::npos) writeFile(paramsPath, saveParams(P)); }
         else writeFile(paramsPath, saveParams(P));
+        P.barHold = 30;                                         // (Quagmire 3: a second's hold on a caught bar)
         P.ammoMax = 10;                                         // (Quagmire 3: at most 10 rocks, so they're worth saving)
     }
     bool openLevel(int i) {
@@ -777,7 +778,7 @@ struct App {
             if (!down || repeat) return;
             if (k == SDLK_SPACE) jumpQ = true;
             else if (k == SDLK_q) rotorQ = true;
-            else if (k == SDLK_r) { lastTrail = sam.trail; sam = newSammy(L); deadT = 0; playFrames = 0; }
+            else if (k == SDLK_r && !campaign) { lastTrail = sam.trail; sam = newSammy(L); deadT = 0; playFrames = 0; }
             else if (k == SDLK_ESCAPE || k == SDLK_p || k == SDLK_TAB) stopPlay();
             return;
         }
@@ -953,7 +954,7 @@ struct App {
         g.rect(nxDst.x + kSideX * sx, nxDst.y + 448 * sy, kLevelW * sx, (kLevelH - 448) * sy, rgb(0x000000, (Uint8)(255 * a * 0.15f * blur)));
     }
     static constexpr int kCanvasW = 854, kSideX = 107;             // 16:9 at Sammy's 480 lines: the level in the middle, its background continued at the sides
-    static constexpr const char* kBuild = "v0.0.3";
+    static constexpr const char* kBuild = "v0.0.4";
     // the game (as the Quagmire and Sammy ports): a title screen, + starts a new game, the levels in order; every 5th
     // level is a checkpoint, kept in progress.txt (the furthest level reached), and Level Select starts at any one reached
     int nxMode = 3;                                                 // not playing: 0 the title screen, 1 My Levels (the SD card's), 2 the end, 3 the start-up card
@@ -994,7 +995,7 @@ struct App {
     void nxLoadSettings() { std::ifstream f(nxSettingsPath()); int a, b, c, d; if (f >> a >> b >> c) { nxFilter = a & 1; nxScan = std::max(0, std::min(2, b)); nxSound = c != 0; if (f >> d) nxMotion = d != 0; } Sound::setMuted(!nxSound); }
     void nxSaveSettings() { std::ofstream(nxSettingsPath()) << nxFilter << " " << nxScan << " " << (nxSound ? 1 : 0) << " " << (nxMotion ? 1 : 0) << "\n"; }
     // 0 Resume, 7 Level Select (the title screen), 8 My Levels (the title screen), 1 Level List (playing one of My Levels),
-    // 2 Sound, 5 Picture, 6 Scanlines, 3 Controls, 4 Restart Level, 9 Return to Title
+    // 2 Sound, 5 Picture, 6 Scanlines, 3 Controls, 9 Return to Title (4, Restart Level, is no more)
     std::vector<int> nxItems() const {
         std::vector<int> v = {0};
         bool title = !playing && nxMode == 0;
@@ -1003,7 +1004,7 @@ struct App {
 #endif
         if (playing && !campaign) v.push_back(1);
         v.push_back(2); v.push_back(5); v.push_back(6); v.push_back(10); v.push_back(3);
-        if (playing) v.push_back(4);
+        // (4 Restart Level is gone: it gave every life back, so it undid the checkpoints)
         if (playing || nxMode == 1) v.push_back(9);
         return v;
     }
@@ -1577,7 +1578,8 @@ struct App {
                 bool on = kItemPalette[i] == itemType, hov = mx >= cx && my >= cy && mx < cx + cw && my < cy + ch;
                 g.roundRect(cx, cy, cw, ch, 5, on ? rgb(0x2c3242) : hov ? rgb(0x232733) : rgb(0x1d2029));
                 if (on) g.frame(cx, cy, cw, ch, C_YELLOW);
-                static const char* kShort[kItemPaletteN] = {"+60", "full", "life", "5000", "-45", "deadly", "half pts", "0 pts", "ammo 5", "ammo 3", "fuel", "invinc."};
+                static const char* kShort[kItemPaletteN] = {"+60", "full", "life", "5000", "-45", "deadly", "half pts", "0 pts", "ammo 5", "ammo 3", "fuel", "invinc.", "scroll", "key"};
+                static_assert(sizeof kShort / sizeof kShort[0] == kItemPaletteN, "a label for every item in the palette");
                 look.itemIcon(kItemPalette[i], cx + 3, cy + 3, cw - 6, ch - 20);
                 float tw = g.textWidth(kShort[i], 10); g.text(kShort[i], cx + (cw - tw) / 2, cy + ch - 15, 10, i < 4 ? C_GOAL : i < 8 ? C_RED : C_MUTED);
                 buttons.push_back({{cx, cy, cw, ch}, B_ITEM0 + i});
@@ -1802,7 +1804,7 @@ struct App {
             buttons.clear();                                    // (no panel buttons while playing)
             g.clear(rgb(0x000000));
             drawField(); drawSign();
-            if (playFrames < 240) g.text(L.name + (switchUI ? "      (+: back to the levels    -: start again)" : "      (Esc: back to the editor    R: restart    Cmd+F: full screen)"), fx + 8, fy + 6, 13, rgb(0xffffff, (Uint8)std::min(255, (240 - playFrames) * 2)));
+            if (playFrames < 240) g.text(L.name + (switchUI ? "      (+: pause    -: menu)" : "      (Esc: back to the editor    R: restart    Cmd+F: full screen)"), fx + 8, fy + 6, 13, rgb(0xffffff, (Uint8)std::min(255, (240 - playFrames) * 2)));
             if (sam.dead) g.text("GAME OVER", fx + kLevelW * fs_ / 2 - 60, fy + kLevelH * fs_ / 2 - 20, 24, rgb(0xffff00));
             SDL_RenderPresent(ren);
             return;

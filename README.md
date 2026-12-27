@@ -47,7 +47,7 @@ either way round, narrow or wide platforms). The platforms stay level as they go
 the hub and spokes are only drawn, and nothing collides with them. Level file: `wheel x y radius arms speed wide|narrow
 start` (speed in degrees a second, + clockwise; start: the first arm's angle, 0 = to the right). Editor: the Carousel
 tool; selected, 9 / 0 speed, X the other way round, - / = size, Shift - / = arms, Z wide. Each platform is a lift after
-the level's own (Sammy's limit of 5 lifts doesn't count them). First in 092 Merry-Go-Round.
+the level's own (Sammy's limit of 5 lifts doesn't count them). First in 002 Merry-go-round (two turning opposite ways in 092 Big Wheel).
 
 ## Platform looks (Quagmire 3's own)
 
@@ -63,7 +63,7 @@ The key is an item (`item key x y`): picked up, it shows on the status bar (up t
 wall with one opens the wall and uses the key up. A wall is made locked or a target gate with `locked` or `targets` at
 the end of its line (editor: Shift+X on a selected wall goes plain, locked, target gate). A target (enemy 34) hangs
 anywhere; a rock lights it, and lit it lets rocks by. When every target in the level is lit, and any gold ninja is
-down, the target gates open (and stay open). First in 068 Skeleton Key and 060 Firing Range.
+down, the target gates open (and stay open). First in 006 Lock & Key (the key) and 005 Firearms Training (targets).
 
 ## The gold ninja (enemy 33, Quagmire 3's own boss)
 
@@ -71,7 +71,7 @@ The ninja in gold (`ninjag`, the ninja recoloured). Ten rocks put him down; each
 one he leaps away from Sammy instead, leaving three rocks where he stood, waits there watching, then comes again. He
 lands a little further off than the ninja does, which gives a moment to throw; his blows take half your health. When
 Sammy loses a life he goes back to his own place. A target gate in his level opens when he is down. First in
-094 Golden Fist.
+037 Combat Training (with the ninja scroll), then 094 Golden Fist.
 
 ## The zombie (enemy 27, Quagmire 3's own)
 
@@ -142,10 +142,11 @@ brass, rust and red; a bar over his head empties, and he flickers in the last th
 Sammy and springs into a long leap (jump: about 49 px up, up to about 160 px across, steerable); the throw buttons
 kick and chop by turns, each blow hitting like a rock (whatever a rock kills, a blow kills, points as for rocks);
 Up taunts. He lands on floors, lifts and wall tops, and rides lifts. He can't climb, hang from bars, fly, teleport,
-read or pick things up; X under the exit dome leaves the level. Anything that hurts him costs the life. When the
+read or pick things up; X under the exit dome leaves the level. He is hurt as Sammy is (health drains
+the same, with Sammy's hurt sound); with no health left, the life is lost. When the
 time is up he is Sammy again as soon as he stands on a floor. Unlike every other item, the scroll comes back when a
-life is lost. His sounds are the enemy ninja's. In the campaign: 090 (a ledge route to an extra life) and 098 (a
-shortcut over the gap, with points on the way).
+life is lost. His sounds are the enemy ninja's. In the campaign: 037, 039, 090 (a ledge route to an extra life) and 098
+(a shortcut over the gap, with points on the way).
 
 ## The ninja's sounds (Quagmire 3's own)
 
@@ -208,6 +209,9 @@ it on original levels that have them).
   its height. Up to 8 in a level (Sammy's last two wall slots are the sides of the screen).
 - **Bars (A):** rails to hang from. Jumping or falling, **Q** puts Sammy's arm up; if it reaches a bar he grabs it
   and hangs. Hanging, **A / D** move him along it, **Space** lets go. **- / =** change its length. Up to 6.
+  Quagmire 3: once he has caught a bar he holds on for a second (he can't let go, jump off or roll off its end), and
+  after that he lets go only on a fresh press, so a key still held from the catch doesn't drop him (Params::barHold;
+  Sammy's own is 0: holding Q after the catch let go at once).
 - **Trapdoors (J):** click on a floor to put one in it (up to 3 a floor; click again to take it away). It drops open
   when anything rolls onto it, and stays open.
   (Quagmire 3) **Shift-click** a trapdoor to let it *show*: a darker, worn patch of floor with two rivets (green in
@@ -593,7 +597,7 @@ Quagmire 3 for Switch -> Run workflow, then download the `Quagmire3-Switch` arti
 the SD card's `switch` folder. Start it from the Homebrew Menu.
 
 On the Switch ("Quagmire 3 NX") it works like the Sammy port: the same buttons, + to pause, - for the same light-grey
-menu (Resume, Level Select, Sound, Picture Smooth/Sharp, Scanlines Off/Light/Strong, Controls, Restart Level; "version"
+menu (Resume, Level Select, Sound, Picture Smooth/Sharp, Scanlines Off/Light/Strong, Controls; "version"
 in its corner), screen changes through black, a Game Over card, and 1920x1080 docked / 1280x720 handheld. Levels are
 shown 16:9 with their background continued at the sides, as the Sammy port does.
 
@@ -619,7 +623,8 @@ As in the Quagmire and Sammy ports, every 5th level (1, 6, 11 ... 96) is a check
 kept in `sdmc:/switch/Quagmire3/progress.txt` (a plain number), and **- > Level Select** on the title screen starts
 a new game at any checkpoint reached ("Level 1 (new game)", "Level 6" ...; it opens on the furthest one). Game Over
 goes back to the title screen; after the last level comes THE END, with the score. In a game, - has Resume, Sound, Picture,
-Scanlines, Controls, Restart Level and Return to Title.
+Scanlines, Controls and Return to Title (no Restart Level: it gave every life back). R doesn't
+restart a campaign level on the Mac either (it still does when trying a level from the editor).
 
 The Switch plays the game's own levels only (no list of other levels: trying levels is the Mac's job). Settings are
 kept in `sdmc:/switch/Quagmire3/switch-settings.txt`.

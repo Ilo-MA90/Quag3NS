@@ -22,6 +22,8 @@ struct Params {
     float boostSec = 6.0f;    // how long the boost item holds top speed
     float coyote = 0;         // frames after rolling off a ramp lip in which a jump still counts (0: none, exactly as Sammy)
     int ammoMax = 20;         // (Quagmire 3) the most rocks Sammy can carry: Sammy's own is 20; the game itself sets 10
+    int barHold = 0;          // (Quagmire 3) ticks (30 a second) after catching a bar in which he can't let go or jump off it,
+                              // nor roll off its end; and he lets go only on a fresh press, not a held key. Sammy's own is 0
     int pickReach = 2;        // (Quagmire 3) px either side of Sammy's box in which Q / X picks an item up. Sammy's own is
                               // -5 (his box narrowed by 5 each side: he had to be all but exactly over it)
 };
@@ -208,6 +210,7 @@ struct Sammy {
     float shotPower = 0;                 // (Quagmire 3) Input::power, as it is this tick
     float mult = 1, fracX = 0;             // Quagmire 3's speed (a multiple of Sammy's 4 px a tick)
     bool kUp = false, kLeft = false, kRight = false, kDown = false, qJump = false, qFire = false, qRotor = false, qHat = false;
+    int barLock = 0; bool barFresh = true;   // (Quagmire 3) ticks left that he holds on to a caught bar; keys let go since
     bool stackJunk = false;                // the roll's buffered jump call leaves part of an address where the bar edge check answers
     Shot thrown{};                         // the rock as it left his hand (before anything moves him later in the tick)
     bool runfold = false, throwNow = false; int rsub = 0, rst = 0;   // rotor unfolding / folding, blade picture

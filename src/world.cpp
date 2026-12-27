@@ -941,9 +941,12 @@ static void ninjaTick(const Level& L, Sammy& s, const Input& in) {
     if (s.health < s.nHealth && L.survival) {                                // (Ninja El: a hit, and that life is gone)
         s.lifeLost = true; s.ninjaT = 0; s.sounds.push_back(410); s.puffs.push_back({(int)s.nx, (int)s.ny - 20, 18}); return;
     }
-    if (s.health < s.nHealth) {                                              // hurt by anything: the life is lost
-        if (s.ny > 470) { s.lifeLost = true; s.ninjaT = 0; return; }
-        ninjaEnd(L, s); s.health = 0; return;                                // (Sammy, at 0 health, falls down dead)
+    if (s.health < s.nHealth) {                                              // hurt: he loses health as Sammy would
+        if (s.health > 0) s.sounds.push_back(415);
+        else {                                                               // and with none left, the life is lost
+            if (s.ny > 470) { s.lifeLost = true; s.ninjaT = 0; return; }
+            ninjaEnd(L, s); s.health = 0; return;                            // (Sammy, at 0 health, falls down dead)
+        }
     }
     if (s.nGround && s.nLift >= 0 && s.nLift < (int)s.lifts.size()) {     // riding a lift: carried with it
         const QR& r = s.lifts[s.nLift].r; s.nx += r.l - s.nLiftR.l; s.ny = r.t; s.nLiftR = r;
