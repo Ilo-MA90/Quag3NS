@@ -40,12 +40,12 @@ static std::string num(float v) {
     return b;
 }
 static const char* kItemNames[ITEM_TYPES] = {"boost", "fuel", "health", "poison", "ammo5", "ammo3", "fullhealth", "life", "points",
-                                             "deadly", "halfscore", "zeroscore", "invincible", "scroll"};
-static const int kItemNo[ITEM_TYPES] = {0, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 0};
+                                             "deadly", "halfscore", "zeroscore", "invincible", "scroll", "key"};
+static const int kItemNo[ITEM_TYPES] = {0, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 0, 0};
 int sammyItemNo(int type) { return type >= 0 && type < ITEM_TYPES ? kItemNo[type] : 0; }
 const char* itemLabel(int type) {
     static const char* n[ITEM_TYPES] = {"Boost", "Fuel can", "Potion: health +60", "Potion: health -45", "Ammo +5", "Ammo +3", "Potion: full health",
-                                        "Potion: extra life", "Potion: 5000 points", "Potion: deadly", "Potion: halves score", "Potion: score to 0", "Invincibility", "Ninja scroll"};
+                                        "Potion: extra life", "Potion: 5000 points", "Potion: deadly", "Potion: halves score", "Potion: score to 0", "Invincibility", "Ninja scroll", "Key"};
     return type >= 0 && type < ITEM_TYPES ? n[type] : "";
 }
 const char* itemAbout(int type) {
@@ -55,6 +55,7 @@ const char* itemAbout(int type) {
     case ITEM_INVINCIBLE: return "nothing hurts him for a while";
     case ITEM_BOOST: return "top speed for a few seconds (momentum on)";
     case ITEM_SCROLL: return "Quagmire 3's own: he is the ninja for 30 seconds (comes back if he dies)";
+    case ITEM_KEY: return "Quagmire 3's own: opens a locked wall (rolling into it); shown on the status bar while he has it";
     default: return sammyItemNo(type) <= 8 ? "a good potion: it looks like the other good ones, as in Sammy" : "a bad potion: it looks like the other bad ones, as in Sammy";
     }
 }
@@ -81,7 +82,8 @@ std::string Level::save() const {
     for (auto& p : pads) o << "pad " << p.pair << " " << num(p.p.x) << " " << num(p.p.y) << "\n";
     for (auto& d : ladders) o << "ladder " << num(d.x) << " " << num(d.yTop) << " " << num(d.yBot) << "\n";
     for (auto& d : lifts) o << "lift " << num(d.x) << " " << num(d.y) << " " << (d.horiz ? "across" : "updown") << " " << (d.wide ? "wide" : "narrow") << " " << d.speed << " " << d.lo << " " << d.hi << "\n";
-    for (auto& w : walls) o << "wall " << num(w.x) << " " << num(w.top) << " " << num(w.bot) << " " << (w.style ? "pillar" : "rail") << "\n";
+    for (auto& w : walls) o << "wall " << num(w.x) << " " << num(w.top) << " " << num(w.bot) << " " << (w.style ? "pillar" : "rail") << (w.lock == 1 ? " locked" : w.lock == 2 ? " targets" : "") << "\n";
+    for (auto& w : wheels) o << "wheel " << num(w.x) << " " << num(w.y) << " " << w.radius << " " << w.arms << " " << w.speed << " " << (w.wide ? "wide" : "narrow") << " " << w.start << "\n";
     for (auto& b : bars) o << "bar " << num(b.l) << " " << num(b.r) << " " << num(b.y) << "\n";
     for (auto& g : signs) { std::string tx = g.text; for (auto& c : tx) if (c == '\n') c = '|'; o << "sign " << num(g.x) << " " << num(g.y) << " " << g.type << " " << tx << "\n"; }
     if (lock.on) {
@@ -109,11 +111,19 @@ bool Level::load(const std::string& text, std::string* err) {
         if (key == "quagmire3-level") { header = true; }
         else if (key == "name") { std::string rest; std::getline(ls, rest); size_t b = rest.find_first_not_of(' '); L.name = b == std::string::npos ? "" : rest.substr(b); }
         else if (key == "background") { if (!(ls >> L.background)) return bad("background needs a number 1-67"); L.background = std::max(1, std::min(kBackgroundCount, L.background)); }
-        else if (key == "tiles") { if (!(ls >> L.tiles)) return bad("tiles needs a number 1-5"); L.tiles = std::max(1, std::min(5, L.tiles)); }
+        else if (key == "tiles") { if (!(ls >> L.tiles)) return bad("tiles needs a number 1-19"); L.tiles = std::max(1, std::min(kTileSets, L.tiles)); }
         else if (key == "wall") {
             Wall w; std::string st; if (!(ls >> w.x >> w.top >> w.bot)) return bad("wall needs x, top and bottom");
             if (ls >> st) w.style = st == "rail" ? 0 : 1;
+            while (ls >> st) { if (st == "locked") w.lock = 1; else if (st == "targets") w.lock = 2; }   // (Quagmire 3's)
             L.walls.push_back(w);
+        } else if (key == "wheel") {                                    // (Quagmire 3) a carousel
+            Wheel w; std::string sz;
+            if (!(ls >> w.x >> w.y >> w.radius >> w.arms >> w.speed)) return bad("wheel needs x, y, radius, arms and speed (degrees a second)");
+            if (ls >> sz) w.wide = sz == "wide";
+            ls >> w.start;
+            w.radius = std::max(20, std::min(300, w.radius)); w.arms = std::max(1, std::min(kMaxWheelArms, w.arms)); w.speed = std::max(-360, std::min(360, w.speed));
+            L.wheels.push_back(w);
         } else if (key == "bar") {
             Bar b; if (!(ls >> b.l >> b.r >> b.y)) return bad("bar needs left, right and y"); L.bars.push_back(b);
         } else if (key == "sign") {
@@ -243,6 +253,25 @@ int ladderBotY(const Level& L, const Ladder& d) { (void)L; return (int)std::lrou
 
 // a lift's box at the start (CODE 2 $3FAC): 31 x 6, or 62 x 6 when wide
 QR liftBox(const Lift& d) { int l = (int)std::lround(d.x), t = (int)std::lround(d.y); return mkRect(l, t, l + (d.wide ? 62 : 31), t + 6); }
+// (Quagmire 3) a carousel's arm k: its platform's box, the wheel turned to angDeg (its first arm's angle; the arms are
+// spaced evenly). The platform's middle is on the circle; it stays level.
+void wheelArm(const Wheel& w, int k, float angDeg, QR& box) {
+    float a = (angDeg + 360.0f * k / std::max(1, w.arms)) * 3.14159265f / 180.0f;
+    int pw = w.wide ? 62 : 31, cx = (int)std::lround(w.x + w.radius * std::cos(a)), cy = (int)std::lround(w.y + w.radius * std::sin(a));
+    box = mkRect(cx - pw / 2, cy - 3, cx - pw / 2 + pw, cy + 3);
+}
+static void wheelLifts(const Level& L, Sammy& s) {               // each carousel's platforms, as lifts after the level's own
+    for (size_t i = 0; i < L.wheels.size(); i++) {
+        const Wheel& w = L.wheels[i];
+        for (int k = 0; k < std::max(1, std::min(kMaxWheelArms, w.arms)); k++) {
+            LiftRT d; wheelArm(w, k, (float)w.start, d.r); d.p = d.home = d.r; d.wide = w.wide; d.horiz = false; d.speed = 0;
+            d.wheel = (int)i; d.wCx = w.x; d.wCy = w.y; d.wR = (float)w.radius;
+            d.wAng = (w.start + 360.0f * k / std::max(1, w.arms)) * 3.14159265f / 180.0f;
+            d.wStep = w.speed / 30.0f * 3.14159265f / 180.0f;           // (degrees a second; the lifts move 30 times a second)
+            d.fixed = d.r.l; s.lifts.push_back(d);
+        }
+    }
+}
 LiftRT liftStart(const Lift& d) {
     LiftRT r; r.r = r.p = r.home = liftBox(d); r.speed = d.speed; r.lo = d.lo; r.hi = d.hi; r.horiz = d.horiz; r.wide = d.wide;
     r.fixed = d.horiz ? r.r.t : r.r.l;                                  // (Sammy's +$1E: the height of one going across)
@@ -323,10 +352,14 @@ QR lockButton(const Lock& k, int i) { int x = (int)std::lround(k.x) + 14 * i, y 
 void levelObjects(const Level& L, Sammy& s) {
     s.walls.clear();
     for (size_t i = 0; i < L.walls.size() && i < (size_t)kMaxWalls; i++) {
-        const Wall& w = L.walls[i]; WallRT r; r.x = (short)std::lround(w.x); r.top = (short)std::lround(w.top); r.bot = (short)std::lround(w.bot); r.style = w.style != 0; s.walls.push_back(r);
+        const Wall& w = L.walls[i]; WallRT r; r.x = (short)std::lround(w.x); r.top = (short)std::lround(w.top); r.bot = (short)std::lround(w.bot); r.style = w.style != 0; r.lock = (char)w.lock;
+        if (w.lock == 2 && s.gateOpen) r.on = false;                   // (a target gate already opened stays open)
+        s.walls.push_back(r);
     }
     while (s.walls.size() < (size_t)kMaxWalls) { WallRT r; r.on = false; s.walls.push_back(r); }
-    { WallRT r; r.x = 670; r.top = -10; r.bot = 560; s.walls.push_back(r); r.x = -30; s.walls.push_back(r); }   // the sides (Sammy's walls 9, 10)
+    { WallRT r; r.top = -10; r.bot = 560;                       // the sides (Sammy's walls 9, 10: a little past his screen's edges;
+      const bool wide = gPlayL != 0 || gPlayR != kLevelW;          //  on the wide screen, right at its edges, so he stays in sight)
+      r.x = (short)(wide ? gPlayR : 670); s.walls.push_back(r); r.x = (short)(wide ? gPlayL - 8 : -30); s.walls.push_back(r); }   // the sides (Sammy's walls 9, 10)
     s.bars.clear(); for (size_t i = 0; i < L.bars.size() && i < (size_t)kMaxBars; i++) s.bars.push_back(L.bars[i]);
     s.trapX.assign(L.floors.size(), {}); s.trapY.assign(L.floors.size(), {}); s.trapOpen.assign(L.floors.size(), {});
     for (size_t i = 0; i < L.floors.size(); i++) for (size_t k = 0; k < L.floors[i].traps.size() && k < 3; k++) {
@@ -351,6 +384,7 @@ void levelObjects(const Level& L, Sammy& s) {
 static void rotorOff(Sammy& s);
 static void throwRock(Sammy& s);
 #include "hunter.inc"                                              // the blue hunter's brain
+int gPlayL = 0, gPlayR = kLevelW;
 static int gAmmoMax = 20;                                              // (Params::ammoMax, for the pick-ups)
 // ---------- Quagmire 3's red twin ----------
 // A second robot with Sammy's own movement, run with the player's keys mirrored (left for right; up, down, the aim,
@@ -412,6 +446,7 @@ static void buildContents(const Level& L, Sammy& s, bool reload = false) {
     for (int pass = 0; pass < 2; pass++) {
         s.lifts.clear();
         for (size_t i = 0; i < L.lifts.size() && i < (size_t)kMaxLifts; i++) s.lifts.push_back(liftStart(L.lifts[i]));
+        wheelLifts(L, s);
         levelObjects(L, s);
         std::vector<Foe> old = s.foes; s.foes.clear();
         FoeWorld w; w.rng = s.rng;
@@ -461,7 +496,7 @@ static void flyerTick(Sammy& s, FoeWorld& w) {
         if (s.flyFrame > 22) s.flyFrame = 1;
         s.flyP = s.flyR;                                                // (drawn: frame flyFrame of column flyType)
         s.flyFrame++; s.flyT++;
-        if ((s.flyR.l > 640 && s.flyDx > 0) || (s.flyR.r < 0 && s.flyDx < 0)) s.flyOn = false;
+        if ((s.flyR.l > gPlayR && s.flyDx > 0) || (s.flyR.r < gPlayL && s.flyDx < 0)) s.flyOn = false;
         bool rockHit = false;
         for (size_t i = 0; i < s.shots.size() && i < 5; i++) if (s.shots[i].on && sect(s.shots[i].r, s.flyR)) rockHit = true;
         if (!s.flyTaken && (sect(s.r, s.flyR) || rockHit)) {
@@ -612,7 +647,7 @@ bool moveRock(Shot& sh) {
     int dy = sh.dy + (2 * sh.age + 5) / 10;
     sh.x += sh.dx; sh.y += dy; sh.age++; sh.r.l += sh.dx; sh.r.r += sh.dx; sh.r.t += dy; sh.r.b += dy;
     QR rr = mkRect((int)sh.x - 2, (int)sh.y - 2, (int)sh.x + 2, (int)sh.y + 2);
-    return !(rr.l > kLevelW || rr.r < 0 || rr.t > kLevelH || rr.b < 0);
+    return !(rr.l > gPlayR || rr.r < gPlayL || rr.t > kLevelH || rr.b < 0);
 }
 
 // CODE 3 $1EF2: each rock (one coming down, after 10 moves, on Sammy kills him - not while he is invincible); moves;
@@ -637,7 +672,7 @@ static void rockHits(const Level& L, Sammy& s, Shot& sh, bool& gone) {
     }
     sh.age++;
     sh.x = (float)(sh.r.l + 2); sh.y = (float)(sh.r.t + 2);
-    if (sh.r.l > kLevelW || sh.r.r < 0 || sh.r.t > kLevelH || sh.r.b < 0) gone = true;
+    if (sh.r.l > gPlayR || sh.r.r < gPlayL || sh.r.t > kLevelH || sh.r.b < 0) gone = true;
 }
 // one rock, one step. 'done': it finished breaking up (Sammy then moves the rocks after it down a slot, and the one
 // that takes its place is only checked and counted, not moved, this tick)
@@ -669,13 +704,42 @@ void rocksMove(const Level& L, Sammy& s) {
             if (i < s.shots.size()) i++;
             continue;
         }
-        if (gone) s.shots[i].on = false;
+        if (gone) {
+            const Shot& g = s.shots[i];
+            if (g.st < 1000 && (g.r.l > gPlayR || g.r.r < gPlayL) && g.r.b >= 0 && g.r.t <= kLevelH) s.ghostRocks.push_back({g.r, g.dx, g.dy, g.age});
+            s.shots[i].on = false;
+        }
         i++;
     }
     while (!s.shots.empty() && !s.shots.back().on) s.shots.pop_back();
+    for (size_t i = 0; i < s.ghostRocks.size();) {                   // (the rocks gone off the side, flying on as Sammy's do)
+        auto& g = s.ghostRocks[i]; g.age++; int dy = g.dy + (2 * g.age + 5) / 10;
+        g.r.l += g.dx; g.r.r += g.dx; g.r.t += dy; g.r.b += dy;
+        if (g.r.r < gPlayL - 200 || g.r.l > gPlayR + 200 || g.r.t > kLevelH || g.age > 400) s.ghostRocks.erase(s.ghostRocks.begin() + i); else i++;
+    }
 }
 
 // a life is lost (CODE 2 $5288): one fewer left (none left: game over); he is back at the start with 10 rocks
+// (Quagmire 3) a locked wall opens when Sammy, with a key, rolls into it (the key is used up); the target gates open
+// once every target in the level has been struck
+static void locksTick(Sammy& s) {
+    if (s.keys > 0 && !s.isTwin) for (size_t i = 0; i < s.walls.size() && i < (size_t)kMaxWalls; i++) {
+        WallRT& w = s.walls[i];
+        if (!w.on || w.lock != 1) continue;
+        if (sectT(mkRect(s.r.l - 3, s.r.t, s.r.r + 3, s.r.b), mkRect(w.x, w.top, w.x + 8, w.bot))) { w.on = false; s.keys--; s.sounds.push_back(431); }
+    }
+    if (!s.gateOpen) {
+        int targets = 0, lit = 0;                                   // (the targets, and any gold ninja: he counts as one, down)
+        for (const Foe& f : s.foes) {
+            if (f.type == kTargetType) { targets++; if (f.st >= 100) lit++; }
+            else if (f.type == kGoldNinjaType) { targets++; if (!f.on || f.st >= 500) lit++; }
+        }
+        if (targets > 0 && lit == targets) {
+            s.gateOpen = true; s.sounds.push_back(431);
+            for (size_t i = 0; i < s.walls.size() && i < (size_t)kMaxWalls; i++) if (s.walls[i].lock == 2) s.walls[i].on = false;
+        }
+    }
+}
 static void loseLife(const Level& L, Sammy& s) {
     s.lives--; s.events |= EV_LIFE_LOST;
     if (s.lives < 0) { s.lives = 0; s.dead = true; s.sounds.push_back(452); return; }   // game over (Sammy waits for quiet, then plays it)
@@ -696,6 +760,8 @@ static void loseLife(const Level& L, Sammy& s) {
     s.acidY = L.acid.on ? L.acid.start : 9999; s.acidT = 0;           // (the acid drops back and waits again)
     // the red twins start again too, zapped ones included (so the puzzle has to be solved in one life)
     for (auto& f : s.foes) if (f.type == kTwinType || f.type == kHunterType) f.killed = false;
+    for (auto& f : s.foes) if (f.on && f.type == kGoldNinjaType && f.st < 500) {   // (the gold ninja goes back to his place, so he isn't
+        f.w30 = f.wA; f.q = QR(); f.w36 = 0; f.st = 10; f.w2E = 0; }            //  waiting where Sammy comes back in)
     makeTwins(L, s);
 }
 
@@ -761,7 +827,7 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
         if (!blue && !ghost && s.lockOn && s.lockT == 0 && t.lockT == 1 && t.lockBtn > 0) { s.lockT = 1; s.lockBtn = t.lockBtn; }   // he pressed a lock button
         if (!blue && !ghost && t.pickNow && t.pickItem >= 0 && !t.twinZap) {  // bent down: the item is used up, on him
             size_t q = (size_t)t.pickItem; int type = 0;
-            if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST && L.items[q].type != ITEM_SCROLL) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
+            if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST && L.items[q].type != ITEM_SCROLL && L.items[q].type != ITEM_KEY) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
             else if (q - L.items.size() < s.drops.size()) { auto& d = s.drops[q - L.items.size()]; if (d.on) { d.on = false; type = d.type; } }
             if (type == 2 || type == 9) { t.twinZap = true; t.health = 0; t.stunT = 0; s.sounds.push_back(409); }   // poison / the deadly bottle: he dies
             else if (type) s.sounds.push_back(412);                 // anything else does nothing for him: it's just gone
@@ -1096,6 +1162,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
                     s.itemsLeft[k] = false; s.events |= EV_PICKUP;
                     if (L.items[k].type == ITEM_BOOST) s.boost = (int)std::lround(P.boostSec * 60);
                     else if (L.items[k].type == ITEM_SCROLL) ninjaStart(s);        // (Quagmire 3: the ninja scroll)
+                    else if (L.items[k].type == ITEM_KEY) { s.keys++; s.sounds.push_back(431); }   // (Quagmire 3: a key)
                     else pickUp(s, sammyItemNo(L.items[k].type));            // (Sammy's own items, as he has them)
                 }
             } else if (k - L.items.size() < s.drops.size()) {
@@ -1111,6 +1178,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
         sammyAfter(s, in);
         for (auto& d : s.lifts) if (d.on) d.p = d.r;                    // the lifts are drawn (CODE 3 $195C), then the enemies
         enemiesDrawn(s); rocksHitEnemies(s);                           // (extra lives: at the start of the next tick, sammy.cpp)
+        locksTick(s);                                                   // (Quagmire 3: keys and target gates)
         // rocks (CODE 3 $1EF2): one coming down (after 10 moves) on Sammy kills him; then each moves; off the screen it's gone
         rocksMove(L, s);
         for (size_t i = 0; i < s.shots.size() && i < 5; i++) s.rockAge[i] = s.shots[i].age;

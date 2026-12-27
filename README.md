@@ -40,6 +40,39 @@ Sammy's sounds are 8-bit at 11 or 22 kHz; played at 44.1/48 kHz they are read wi
 gently filtered at just under half their own rate, as the Mac's output did, so they don't pick up a gritty buzz. The
 Switch opens its sound at its own 48 kHz stereo with a longer buffer, so the sound never runs dry between frames.
 
+## Carousels (Quagmire 3's own)
+
+A carousel is a wheel turning about its hub, with a lift's platform at the end of each spoke (1 to 8 arms, any size,
+either way round, narrow or wide platforms). The platforms stay level as they go round and carry Sammy as a lift does;
+the hub and spokes are only drawn, and nothing collides with them. Level file: `wheel x y radius arms speed wide|narrow
+start` (speed in degrees a second, + clockwise; start: the first arm's angle, 0 = to the right). Editor: the Carousel
+tool; selected, 9 / 0 speed, X the other way round, - / = size, Shift - / = arms, Z wide. Each platform is a lift after
+the level's own (Sammy's limit of 5 lifts doesn't count them). First in 092 Merry-Go-Round.
+
+## Platform looks (Quagmire 3's own)
+
+Besides Sammy's five tile sets there are fourteen more: 6 Rust, 7 Sandstone, 8 Ice, 9 Gold, 10 Moss, 11 Crimson,
+12 Amethyst, and, with a texture over them, 13 Marble, 14 Lava, 15 Circuit, 16 Checker, 17 Bamboo, 18 Crystal,
+19 Rivets (Y in the editor goes round all nineteen). Each is one of Sammy's sets recoloured by `tools/make_tile_sets.py`,
+its pixel art kept, with two colours as his have: the first for floors rocks pass through, pillars and lifts, the
+second for solid floors and rails.
+
+## Keys and locked walls, targets and target gates (Quagmire 3's own)
+
+The key is an item (`item key x y`): picked up, it shows on the status bar (up to three), and rolling into a locked
+wall with one opens the wall and uses the key up. A wall is made locked or a target gate with `locked` or `targets` at
+the end of its line (editor: Shift+X on a selected wall goes plain, locked, target gate). A target (enemy 34) hangs
+anywhere; a rock lights it, and lit it lets rocks by. When every target in the level is lit, and any gold ninja is
+down, the target gates open (and stay open). First in 068 Skeleton Key and 060 Firing Range.
+
+## The gold ninja (enemy 33, Quagmire 3's own boss)
+
+The ninja in gold (`ninjag`, the ninja recoloured). Ten rocks put him down; each one makes him flinch, and every second
+one he leaps away from Sammy instead, leaving three rocks where he stood, waits there watching, then comes again. He
+lands a little further off than the ninja does, which gives a moment to throw; his blows take half your health. When
+Sammy loses a life he goes back to his own place. A target gate in his level opens when he is down. First in
+094 Golden Fist.
+
 ## The zombie (enemy 27, Quagmire 3's own)
 
 Placed as its gravestone (20 x 20, on a floor; the stone never goes). When Sammy comes within 120 px of it, on about its
@@ -84,7 +117,17 @@ back through the start teleporter, so most shouldn't have one. (None in the camp
 ## Between levels (Switch)
 
 When Sammy has beamed out, the last picture of the level blurs over 0.3 s (the next level loads behind it, so its
-loading isn't seen), then crossfades into the new level over 0.4 s.
+loading isn't seen), then crossfades into the new level over 0.4 s. The status bar stays sharp. The blur is a real one
+(`src/softblur.h`: the picture read back once, then a soft box blur a frame, which adds up to a smooth blur); the first
+try shrank the picture and stretched it back, which made blocks and shimmer.
+
+## The whole 16:9 screen played (Switch)
+
+On the Switch the play area is the whole wide screen, -107 to 747, not just Sammy's 640: Sammy (walking or with the
+rotor) goes right out to the screen's edges, his rocks fly on to them, and the enemies that come in from, turn at or
+leave by the sides of the screen do so at the wide screen's sides (`gPlayL` and `gPlayR` in `world.h`, with `playL` and
+`playR` for places by the edges). Levels are still made 640 wide in the editor, so the sides are open air. The Mac
+build, the editor's test play and all the checks keep Sammy's own 0 to 640, so Sammy's play there is unchanged.
 
 ## The level drawn 16:9 (Switch)
 

@@ -82,6 +82,8 @@ bool Look::init(SDL_Renderer* ren) {
         if (!q && !std::strncmp(a.name, "bg", 2)) { double sum = 0; for (size_t p = 0; p + 3 < px.size(); p += 4) sum += 0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2];
             bgLum[i] = (float)(sum / std::max<size_t>(1, px.size() / 4) / 255.0); }
         const std::vector<Uint8> orig = px;                        // (Sammy's own colours: the twins and the hunter are made from these)
+        if (!q && !std::strcmp(a.name, "hud") && a.w >= 640)            // (Quagmire 3) the status bar's last column is white in
+            for (int y = 0; y < a.h; y++) { Uint8* p = &px[((size_t)y * a.w + 639) * 4]; p[0] = p[1] = p[2] = 0; }   // Sammy's art: a line now the screen goes on past it
         bool recoloured = !q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm") || !std::strcmp(a.name, "misc"));
         if (!q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm"))) sammyColours(px, a.w, 0, 0, a.w, a.h);
         else if (!q && !std::strcmp(a.name, "misc")) {
@@ -226,7 +228,7 @@ void Look::ladder(const Ladder& d) {
     fill(0, 0, 0, x + 14, t, 1, b - t); fill(255, 255, 255, x + 15, t, 1, b - t); fill(0, 0, 0, x + 16, t, 1, b - t);
 }
 
-static int tilesSheet(const Look& k, int n) { char nm[8]; snprintf(nm, sizeof nm, "tiles%d", std::max(1, std::min(5, n))); return k.sheet(nm); }
+static int tilesSheet(const Look& k, int n) { char nm[8]; snprintf(nm, sizeof nm, "tiles%d", std::max(1, std::min(kTileSets, n))); return k.sheet(nm); }
 
 // A lift: Sammy copies it from the level's platform tile set (CODE 3 $1960): a 31 x 6 bar, or the 62 x 6 wide one.
 void Look::lift(const QR& at, bool wide, int tiles, Uint8 a) {
@@ -281,6 +283,23 @@ void Look::wall(const Wall& w, int tiles, Uint8 a) {
     for (int k = 1; k <= n; k++) piece(sh, mkRect(s0 + 8, 0, s0 + 16, 29), mkRect(x, t + 29 * k, x + 8, t + 29 + 29 * k), a);
     int rest = (b - 29) - (t + 29 + 29 * std::max(0, n));
     if (n >= 0 && rest > 0) piece(sh, mkRect(s0 + 8, 0, s0 + 16, rest), mkRect(x, b - 29 - rest, x + 8, b - 29), a);
+    int my = std::max((t + b) / 2, b - 30);                       // (Quagmire 3) a locked wall wears a lock, a target gate a target: low on it, in sight
+    if (w.lock == 1) piece(sheet("padlock"), mkRect(0, 0, 9, 12), mkRect(x - 1, my - 6, x + 8, my + 6), a);
+    else if (w.lock == 2) piece(sheet("target"), mkRect(0, 0, 14, 14), mkRect(x - 1, my - 5, x + 9, my + 5), a);
+}
+// (Quagmire 3) a carousel's hub and spokes, drawn behind its platforms (only drawn: nothing collides with them). ends:
+// where each platform's middle is now
+void Look::wheel(const Wheel& w, const std::vector<SDL_Point>& ends, Uint8 a) {
+    int cx = (int)std::lround(w.x), cy = (int)std::lround(w.y);
+    for (const SDL_Point& e : ends) {
+        for (int o = -1; o <= 1; o++) {                           // a spoke: dark edges, a lighter middle
+            bool steep = std::abs(e.y - cy) > std::abs(e.x - cx);
+            int dx = steep ? o : 0, dy = steep ? 0 : o;
+            if (o == 0) SDL_SetRenderDrawColor(r, 150, 150, 158, a); else SDL_SetRenderDrawColor(r, 30, 30, 36, a);
+            SDL_RenderDrawLine(r, cx + dx, cy + dy, e.x + dx, e.y + dy);
+        }
+    }
+    piece(sheet("hub"), mkRect(0, 0, 13, 13), mkRect(cx - 6, cy - 6, cx + 7, cy + 7), a);
 }
 
 // A bar (CODE 2 $4D6E): three lines - black, red, black - with the top of Sammy's arm picture shrunk onto each end.
@@ -359,6 +378,7 @@ bool Look::itemPicture(int n, int& sh, QR& src) const {
     return false;
 }
 void Look::item(const Item& it, Uint8 a) {
+    if (it.type == ITEM_KEY) { QR b = itemBox(it); int cx = (b.l + b.r) / 2; piece(sheet("key"), mkRect(0, 0, 13, 7), mkRect(cx - 6, b.b - 7, cx + 7, b.b), a); return; }   // (Quagmire 3)
     if (it.type == ITEM_SCROLL) { QR b = itemBox(it); piece(sheet("scroll"), mkRect(0, 0, 7, 13), mkRect(b.l, b.b - 13, b.l + 7, b.b), a); return; }   // (Quagmire 3)
     int n = sammyItemNo(it.type); if (!n) n = 13;                   // (the boost: Sammy's potion bottle, for now)
     int sh; QR src; if (!itemPicture(n, sh, src)) return;
@@ -368,6 +388,7 @@ void Look::itemIcon(int type, float x, float y, float w, float h) {
     int n = sammyItemNo(type); if (!n) n = 13;
     int sh; QR src; if (!itemPicture(n, sh, src) || sh < 0) return;
     if (type == ITEM_SCROLL) { sh = sheet("scroll"); src = mkRect(0, 0, 7, 13); if (sh < 0) return; }
+    if (type == ITEM_KEY) { sh = sheet("key"); src = mkRect(0, 0, 13, 7); if (sh < 0) return; }
     float sw = (float)(src.r - src.l), shh = (float)(src.b - src.t), k = std::floor(std::min(3.0f, std::min(w / sw, h / shh)));
     if (k < 1) k = 1;
     SDL_Rect s{src.l, src.t, (int)sw, (int)shh}; SDL_FRect d{x + (w - sw * k) / 2, y + (h - shh * k) / 2, sw * k, shh * k};
@@ -531,6 +552,7 @@ void Look::enemyIcon(int type, float x, float y, float w, float h) {
 }
 void Look::rocks(const Sammy& s) {                               // a rock, or the pieces of one breaking up (CODE 3 $1EF2)
     for (auto& sh : s.shots) { if (!sh.on) continue; QR f = sh.fr.r > sh.fr.l ? sh.fr : mkRect(0, 0, 4, 4); piece(MISC, f, sh.r); }
+    for (auto& g : s.ghostRocks) piece(MISC, mkRect(0, 0, 4, 4), g.r);   // (off the side of Sammy's screen: seen on the wide one)
 }
 
 // Sammy's status bar at y 396: health (red, x 75-139), gas (green from x 153, 1 px per 10 gas), lives, rocks (10 dots).
@@ -563,4 +585,5 @@ void Look::hud(const Sammy* s) {
     for (int i = 0; i < (s ? std::min(3, s->lives) : 3); i++) blit(MISC, 4, 0, 25, 32, 240.0f + 30 * i, 406);
     int ammo = s ? s->ammo : kAmmoStart;
     for (int i = 0; i < std::min(10, ammo); i++) blit(MISC, 0, 0, 4, 4, 379.0f + 12 * (i % 5), 414.0f + 10 * (i / 5));   // (Quagmire 3 carries at most 10)
+    if (s && s->keys > 0) { int k = sheet("key"); for (int i = 0; i < std::min(3, s->keys); i++) piece(k, mkRect(0, 0, 13, 7), mkRect(343, 411 + 9 * i, 356, 418 + 9 * i)); }   // (Quagmire 3: his keys)
 }

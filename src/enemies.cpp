@@ -42,6 +42,8 @@ const EnemyInfo kEnemyTypes[] = {
     {32, "White twin",      "robot", 187, 49, 17, 44,   1,   0, "right answer (1-4)", "",              -44, 12, 44, true,  true,  "Quagmire 3's own: bars the way. Q facing him asks his question; right, he dies; wrong, he shoots (one hit kills)"},
     {31, "Blue hunter",     "robot", 187, 49, 17, 44,   0,   0, "hesitation (0.1 s)", "aim wobble (0-10)", -44, 12, 44, true,  true,  "Quagmire 3's own: a blue Sammy that hunts you down; only zappers and mines stop it"},
     {26, "Ninja",           "ninja",   0,   0, 20, 40,   0,   0, "wait before leaping (0.1 s)", "",                 -40, 20, 40, true,  true,  "Quagmire 3's own: leaps in, poses, then kicks and chops (half your health a hit); one rock kills it"},
+    {33, "Gold ninja",      "ninjag",  0,   0, 20, 40,   0,   0, "wait before leaping (0.1 s)", "",                 -40, 20, 40, true,  true,  "Quagmire 3's own boss: the ninja in gold. Ten rocks put him down; every second one he leaps away, leaving three rocks where he stood, and comes again. His blows take half your health"},
+    {34, "Target",          "target",  0,   0, 14, 14,   0,   0, "", "",                                             0, 14, 14, false, false, "Quagmire 3's own: hit it with a rock and it lights up; when every target in the level is lit, the target gates (walls) open"},
     {28, "Angel",           "angel",   0,   0, 24, 40,   0,   0, "", "",                                             0, 24, 40, false, false, "Quagmire 3's own: drifts about the sky; within half a level of you she floats toward you, singing; near her you weaken, against her you drain away; a rock makes her fade and come back at the far side: she can't be killed, only driven off"},
     {27, "Zombie",          "zombie",144,   0, 20, 20,   0,   0, "wakes within (x10 px; 0: 120)", "",               -20, 20, 20, true,  true,  "Quagmire 3's own: rises from its grave as you come near and shuffles after you; its touch slows you and drains you; only a headshot puts it down, and it rises again"},
     {10, "Crusher",         "crusher", 0,   3, 17,  6,   3,   0, "hums before striking", "",            6, 17,  6, true,  true,  "from the first Quagmire: hangs under a floor, hums, then drives down to the floor below and back"},
@@ -105,7 +107,8 @@ bool Foe::visible() const {                    // CODE 3 $1892: which records ge
     if (type == 11 && st != 5) return false;
     if (type == 13 && wC < 5) return false;
     if (type == 16 && st == 1) return false;
-    if (type == 26 && st == 510 && (w2E / 2) % 2) return false;   // (a struck ninja flickers)
+    if ((type == 26 || type == 33) && st == 510 && (w2E / 2) % 2) return false;   // (a struck ninja flickers)
+    if (type == 33 && st == 50 && (w2E / 2) % 2) return false;        // (and the gold one, hit)
     if (type == 27 && (st == 10 || st == 40 || r.r <= r.l || r.b <= r.t)) return false;   // (a zombie still in its grave)
     if (type == 28 && alpha == 0) return false;                       // (an angel faded away)
     return true;
@@ -261,7 +264,7 @@ static void throwerRock(Foe& f, FoeWorld& w) {
         f.w6 = 0;
     }
     if (w.walls) for (const QR& wl : *w.walls) if (sect(f.r, wl)) f.wA = (short)-f.wA;   // a wall: it bounces back
-    if (f.r.t > 500 || f.r.r < -12 || f.r.l > 650) { f.st = 1; f.r = f.q; }
+    if (f.r.t > 500 || f.r.r < playL(-12) || f.r.l > playR(650)) { f.st = 1; f.r = f.q; }
 }
 static void thrower(Foe& f, FoeWorld& w) {
     if (f.st < 100) f.st++;
@@ -377,10 +380,10 @@ static void wizard(Foe& f, FoeWorld& w) {
     if (!wizardSeesRock(f, w)) {
         if (f.st > 0) { if (f.face) addR(f.r, -f.wA, 0, -f.wA, 0); else addR(f.r, f.wA, 0, f.wA, 0); }
     } else if (f.st < 500) f.face = f.face ? 0 : 1;
-    if (f.r.r < -15 && f.face) {
+    if (f.r.r < playL(-15) && f.face) {
         if (f.st > 500) killedForGood(f);                         // (CODE 3 $3D9C)
         f.face = 0; f.st = -30;
-    } else if (f.face != 1 && f.r.l > 650) {
+    } else if (f.face != 1 && f.r.l > playR(650)) {
         if (f.st > 500) killedForGood(f);                         // (CODE 3 $3DD8)
         f.face = 1; f.st = -30;
     }
@@ -548,11 +551,11 @@ static void spearMan(Foe& f, FoeWorld& w) {
     }
     case 21:
         FR(f, 21, 76, 0, 92, 5, -5, f.wC, -5, f.wC);
-        if (f.r.r < 0) { f.r = f.q; setR(f.f, 57, 0, 75, 32); f.stamps.clear(); f.st = 2; }
+        if (f.r.r < gPlayL) { f.r = f.q; setR(f.f, 57, 0, 75, 32); f.stamps.clear(); f.st = 2; }
         break;
     case 31:
         FR(f, 31, 76, 6, 92, 11, 5, f.wC, 5, f.wC);
-        if (f.r.l > 640) { f.r = f.q; setR(f.f, 57, 0, 75, 32); f.stamps.clear(); f.st = 6; }
+        if (f.r.l > gPlayR) { f.r = f.q; setR(f.f, 57, 0, 75, 32); f.stamps.clear(); f.st = 6; }
         break;
     default: FR(f, f.st + 1, 76, 12, 94, 44); break;   // dazed after a hit
     }
@@ -767,7 +770,7 @@ static void demon(Foe& f, FoeWorld& w) {
     case 1:
         if (w.random(15) == 5) {
             if (w.samLiftH) {                          // Sammy on a lift going across: it comes from the right, above him
-                f.r = mkRect(600, w.sam.t - 80, 629, w.sam.t - 33);
+                f.r = mkRect(playR(600), w.sam.t - 80, playR(629), w.sam.t - 33);
                 FR(f, 2, 30, 0, 59, 47); f.face = 0; f.w2E = 1;
                 break;
             }
@@ -825,7 +828,7 @@ static void demon(Foe& f, FoeWorld& w) {
         else if (x > 0 && y < 0) setR(f.f, 96, 48, 111, 63);
         else if (x > 0 && y > 0) setR(f.f, 112, 48, 127, 63);
         addR(f.r, f.w2E, f.w30, f.w2E, f.w30);
-        if (f.r.t > 500 || f.r.b < -20 || f.r.l > 660 || f.r.r < -20) f.st = 1;
+        if (f.r.t > 500 || f.r.b < -20 || f.r.l > playR(660) || f.r.r < playL(-20)) f.st = 1;
         break;
     }
     }
@@ -895,7 +898,7 @@ static void gasThief(Foe& f, FoeWorld& w) {
     case 2:
         if (!samOK(w)) break;
         if ((w.gas && *w.gas > 0) || f.w6 == -100 || f.w6 == -200) {
-            if (f.face) setR(f.r, 650, w.sam.t + 15, 684, w.sam.t + 29); else setR(f.r, -50, w.sam.t + 15, -16, w.sam.t + 29);
+            if (f.face) setR(f.r, playR(650), w.sam.t + 15, playR(684), w.sam.t + 29); else setR(f.r, playL(-50), w.sam.t + 15, playL(-16), w.sam.t + 29);
             setR(f.f, 0, 0, 34, 14);
             f.st = 5; f.w2E = 1;
         }
@@ -905,7 +908,7 @@ static void gasThief(Foe& f, FoeWorld& w) {
                 f.w2E = 3;
                 if (f.q.b != 5) f.wA = 1;
                 f.q.b = 5;
-                if (f.face) setR(f.r, 650, f.q.t - 25, 684, f.q.t - 11); else setR(f.r, -50, f.q.t - 25, -16, f.q.t - 11);
+                if (f.face) setR(f.r, playR(650), f.q.t - 25, playR(684), f.q.t - 11); else setR(f.r, playL(-50), f.q.t - 25, playL(-16), f.q.t - 11);
                 setR(f.f, 0, 0, 34, 14);
                 f.st = 5;
             }
@@ -943,8 +946,8 @@ static void gasThief(Foe& f, FoeWorld& w) {
         else if (f.w32 < f.w30) { if (w.samRotor) addR(f.r, 0, -1, 0, -1); else addR(f.r, 0, -2, 0, -2); }   // (slower up while his rotor is out)
         f.w30 = f.w32;
         if (f.face != 1) addR(f.r, 5, 0, 5, 0); else addR(f.r, -5, 0, -5, 0);
-        if (f.r.r + 5 < -10 && f.face) { f.face = 0; f.st = 2; f.w2E = 0; }
-        else if (f.face != 1 && f.r.l > 655) { f.face = 1; f.st = 2; f.w2E = 0; }
+        if (f.r.r + 5 < playL(-10) && f.face) { f.face = 0; f.st = 2; f.w2E = 0; }
+        else if (f.face != 1 && f.r.l > playR(655)) { f.face = 1; f.st = 2; f.w2E = 0; }
     }
     if (f.face != 1 && f.w2E != 0) addR(f.f, 152, 0, 152, 0);
     if (f.w6 != -100 && f.w6 != -200) f.w6 = f.st;
@@ -1030,12 +1033,12 @@ static void knight(Foe& f, FoeWorld& w) {
             axe(f, f.w2E, 201, 39, 219, 42, -5, 0, -5, 0);
             if (f.w6 > 0) { addR(f.q, 3, 0, 3, 0); f.w30 = 5; f.w2E = 27; }
             else { int dy = std::abs(f.q.t - f.w32); if (dy && std::abs(f.q.r - f.w30) / dy - 5 <= 0) f.w2E = 24; }
-            if (f.q.r < -10) { f.w2E = 0; f.wA = 0; }
+            if (f.q.r < playL(-10)) { f.w2E = 0; f.wA = 0; }
             break;
         case 24:
             axe(f, f.w2E, 201, 39, 219, 42, -5, 1, -5, 1);
             if (f.w6 > 0) addR(f.q, 3, 0, 3, 0);
-            if (f.q.r < -10) { f.w2E = 0; f.wA = 0; }
+            if (f.q.r < playL(-10)) { f.w2E = 0; f.wA = 0; }
             break;
         case 27: { f.w30++; int dy = g02(f.w30); axe(f, f.w2E, 201, 39, 219, 42, -2, dy, -2, dy); if (f.q.t > 500) { f.w2E = 0; f.wA = 0; } break; }
         case 30: setR(f.q, f.r.r - 16, f.r.t + 10, f.r.r, f.r.t + 19); axe(f, 31, 182, 43, 198, 52, 0, 0, 0, 0); break;
@@ -1049,11 +1052,11 @@ static void knight(Foe& f, FoeWorld& w) {
             axe(f, f.w2E, 182, 39, 200, 42, 5, 0, 5, 0);
             if (f.w6 > 0) { addR(f.q, -3, 0, -3, 0); f.w30 = 5; f.w2E = 47; }
             else { int dy = std::abs(f.q.t - f.w32); if (dy && std::abs(f.q.r - f.w30) / dy - 5 <= 0) f.w2E = 44; }
-            if (f.q.l > 650) { f.w2E = 0; f.wA = 0; }
+            if (f.q.l > playR(650)) { f.w2E = 0; f.wA = 0; }
             break;
         case 44:
             axe(f, f.w2E, 182, 39, 200, 42, 5, 1, 5, 1);
-            if (f.q.l > 650) { f.w2E = 0; f.wA = 0; }
+            if (f.q.l > playR(650)) { f.w2E = 0; f.wA = 0; }
             break;
         case 47: { f.w30++; int dy = g02(f.w30); axe(f, f.w2E, 182, 39, 200, 42, 2, dy, 2, dy); if (f.q.t > 500) { f.w2E = 0; f.wA = 0; } break; }
         }
@@ -1213,7 +1216,7 @@ static void turret(Foe& f, FoeWorld& w) {
         if (f.w2E == 200) f.q = old;
         f.xOn = f.w2E != 200; f.xf = shotF; f.xr = f.q;
         f.w32++;
-        if (f.q.b < 0 || f.q.r < -10 || f.q.t > 500 || f.q.l > 650) { f.w32 = 0; f.w30 = 0; f.wC = 0; f.xOn = false; }
+        if (f.q.b < 0 || f.q.r < playL(-10) || f.q.t > 500 || f.q.l > playR(650)) { f.w32 = 0; f.w30 = 0; f.wC = 0; f.xOn = false; }
         if (sect(samN(w), f.q) && samOK(w)) kill(w);
     }
     if (f.w2E == 100 && f.st == 8) f.w2E = 200;
@@ -1350,7 +1353,7 @@ static void shadow(Foe& f, FoeWorld& w) {
         break;
     case 20:
         FR(f, 20, 0, 125, 31, 149, 6, 0, 6, 0);
-        if (f.r.l > 650) killedForGood(f);                         // (CODE 7 $0AE0)
+        if (f.r.l > playR(650)) killedForGood(f);                  // (CODE 7 $0AE0)
         break;
     }
     f.w2E = f.st;
@@ -1362,7 +1365,7 @@ static void bomber(Foe& f, FoeWorld& w) {
     if (f.st == 500) { f.st = f.w6; sound(w, 449); score(w, 100); }
     if (f.st == 1 && f.w2E == 0 && w.random(25) == 5) {
         setR(f.r, 0, 0, 0, 0);
-        if (f.face) FR(f, 2, 0, 0, 40, 8, 650, f.wA, 690, f.wA + 8); else FR(f, 2, 41, 0, 81, 8, -50, f.wA, -10, f.wA + 8);
+        if (f.face) FR(f, 2, 0, 0, 40, 8, playR(650), f.wA, playR(690), f.wA + 8); else FR(f, 2, 41, 0, 81, 8, playL(-50), f.wA, playL(-10), f.wA + 8);
         f.wC = 0;
     }
     if (f.st == 2) {
@@ -1381,7 +1384,7 @@ static void bomber(Foe& f, FoeWorld& w) {
                 sound(w, 437);
             }
         }
-        if ((f.r.r < -5 && f.face) || (f.face != 1 && f.r.l > 645)) { f.face = f.face ? 0 : 1; f.st = 1; }
+        if ((f.r.r < playL(-5) && f.face) || (f.face != 1 && f.r.l > playR(645))) { f.face = f.face ? 0 : 1; f.st = 1; }
     }
     if (f.w2E > 199) {                             // the explosion
         if (f.w2E == 200) sound(w, 400);
@@ -1520,6 +1523,15 @@ static void crusher(Foe& f, FoeWorld& w) {
 // kick's, 478 the chop's. Struck, it makes Sammy's own sound for a foe hit (402).
 enum { kNinStep = 470, kNinLand = 474, kNinTaunt = 475, kNinLeap = 476, kNinKick = 477, kNinChop = 478 };
 static const int kNinjaW = 20, kNinjaH = 40, kNinjaReach = 18, kNinjaBlow = 66;
+// (the gold ninja, type 33, is the ninja with more to him: ten rocks put him down (wC: how many have hit). Hit, he
+// flinches (state 50, when another rock can't hit him); every second hit he leaps away from Sammy instead (60, w36 = 1
+// while away), leaving three rocks where he stood, waits there watching (25), then comes at him again)
+static const int kGoldHits = 10;
+static void target(Foe& f, FoeWorld& w) {                    // (Quagmire 3's target: still; lit once a rock hits it)
+    (void)w;
+    if (f.st == 1) { f.f = mkRect(0, 0, 14, 14); f.st = 10; }
+    else if (f.st >= 100) f.f = mkRect(14, 0, 28, 14);
+}
 static void zombie(Foe& f, FoeWorld& w);                  // (below)
 static void angel(Foe& f, FoeWorld& w);
 static void ninjaFrame(Foe& f, int n) { int row = f.face ? 0 : 1; f.f = mkRect(n * kNinjaW, row * kNinjaH, n * kNinjaW + kNinjaW, row * kNinjaH + kNinjaH); }
@@ -1533,9 +1545,10 @@ static void ninja(Foe& f, FoeWorld& w) {
     auto faceSammy = [&]() { if (samX > f.w30 + 2) f.face = 1; else if (samX < f.w30 - 2) f.face = 0; };
     auto go = [&](int st) { f.st = (short)st; f.w2E = 0; };
     f.w2E++;
-    if (f.st == 500) { sound(w, 402); score(w, 1000); go(510); }
+    const bool gold = f.type == 33;
+    if (f.st == 500) { sound(w, 402); score(w, gold ? 10000 : 1000); go(510); }
     switch (f.st) {
-    case 1: f.w30 = (short)((f.r.l + f.r.r) / 2); f.q = mkRect(0, 0, 0, 0); go(10); ninjaFrame(f, 0); break;
+    case 1: f.w30 = (short)((f.r.l + f.r.r) / 2); f.q = mkRect(0, 0, 0, 0); f.wC = 0; f.w36 = 0; if (gold) f.wA = f.w30; go(10); ninjaFrame(f, 0); break;   // (wA: the gold one's own place)
     case 10:                                                    // waiting, watching
         if (samOK(w) && std::abs(samX - f.w30) < 320) faceSammy();
         ninjaFrame(f, (f.w2E / 24) % 2 ? 7 : 0);
@@ -1546,12 +1559,12 @@ static void ninja(Foe& f, FoeWorld& w) {
         faceSammy(); ninjaFrame(f, 1);
         if (f.w2E == 1) sound(w, kNinStep + 2);                 // (a soft step as it drops into the crouch)
         if (f.w2E >= 8) {
-            int side = f.face ? -1 : 1, target = samX + side * (kNinjaReach + 6);
+            int side = f.face ? -1 : 1, target = samX + side * (gold ? 56 : kNinjaReach + 6);   // (the gold one lands further off: a moment to throw)
             if (w.foes) for (int pass = 0; pass < 4; pass++)    // (not on top of another ninja: further out)
                 for (const Foe& o : *w.foes) if (&o != &f && o.on && o.type == 26 && o.st < 500 && std::abs(o.w30 - target) < 18) target += side * 20;
             target = std::max(fl + 12, std::min(fr - 12, target));
             target = std::max(f.w30 - 240, std::min(f.w30 + 240, target));   // (a leap of 240 px at most)
-            if (std::abs(target - f.w30) < 24) go(23);          // (close already: no need to leap)
+            if (std::abs(target - f.w30) < (gold ? 40 : 24)) go(23);   // (close already: no need to leap)
             else { const int T = 24; f.q.l = (short)((target - f.w30) * 10 / T); f.q.r = 660; f.q.t = 0; f.q.b = 0; sound(w, kNinLeap); go(21); }
         }
         break;
@@ -1561,7 +1574,25 @@ static void ninja(Foe& f, FoeWorld& w) {
         f.q.t += f.q.r / 10; f.q.r -= 55;
         if (f.q.t <= 0 && f.w2E > 2) { f.q.t = 0; f.q.r = 0; sound(w, kNinLand); go(22); }
         break;
-    case 22: ninjaFrame(f, 4); if (f.w2E >= 9) go(23); break; // lands low
+    case 22: ninjaFrame(f, 4); if (f.w2E >= 9) go(f.w36 ? 25 : 23); break; // lands low
+    case 25:                                                    // (the gold one, leapt away: he waits, watching, then comes again)
+        faceSammy(); ninjaFrame(f, (f.w2E / 24) % 2 ? 7 : 0);
+        if (f.w2E == 6) sound(w, kNinTaunt);
+        if (f.w2E >= 50) { f.w36 = 0; go(samHere ? 19 : 10); }
+        break;
+    case 50:                                                    // (the gold one, hit: he flinches)
+        ninjaFrame(f, 4); f.q.t = 0;
+        if (f.w2E >= 8) {
+            if (f.wC % 2 == 0) {                                // every second hit: away he leaps, and leaves three rocks
+                if (w.drops.size() < 30) { w.drops.push_back(4); w.drops.push_back(f.w30 - 5); w.drops.push_back(pl.y); }
+                int away = samX > f.w30 ? -1 : 1, target = f.w30 + away * 220;
+                target = std::max(fl + 12, std::min(fr - 12, target));
+                if (std::abs(target - f.w30) < 60) target = std::max(fl + 12, std::min(fr - 12, f.w30 - away * 220));   // (a wall behind him: the other way, over Sammy)
+                const int T = 24; f.q.l = (short)((target - f.w30) * 10 / T); f.q.r = 660; f.q.t = 0; f.q.b = 0; f.w36 = 1;
+                sound(w, kNinLeap); go(21);
+            } else go(samHere ? 30 : 10);
+        }
+        break;
     case 23: faceSammy(); ninjaFrame(f, 6); if (f.w2E == 1) sound(w, kNinTaunt); if (f.w2E >= 14) go(24); break;   // rises, palm out: a taunt
     case 24: faceSammy(); ninjaFrame(f, 0); if (f.w2E >= 6) go(30); break;
     case 30: {                                                  // shuffles in
@@ -1569,7 +1600,7 @@ static void ninja(Foe& f, FoeWorld& w) {
         faceSammy();
         int dx = samX - f.w30;
         if (std::abs(dx) <= kNinjaReach) { go(40); break; }
-        int step = f.w2E % 2 ? 3 : 2;
+        int step = gold || f.w2E % 2 ? 3 : 2;                   // (the gold one is a little quicker)
         int nx = f.w30 + (dx > 0 ? step : -step);
         bool blocked = false;                                   // (another ninja just ahead of it, between it and Sammy: it waits its turn)
         if (w.foes) for (const Foe& o : *w.foes) if (&o != &f && o.on && o.type == 26 && o.st < 500 && o.plat.floor == pl.floor
@@ -1588,7 +1619,7 @@ static void ninja(Foe& f, FoeWorld& w) {
     case 42: ninjaFrame(f, 0); if (f.w2E >= 10) go(samHere ? 30 : 10); break;   // recovers
     case 510:                                                   // struck: crumples and flickers away
         ninjaFrame(f, 4); f.q.t = 0;
-        if (f.w2E >= 22) killForGood(f);
+        if (f.w2E >= (gold ? 40 : 22)) killForGood(f);
         break;
     default: if (f.st < 1 || f.st > 510) go(10); break;
     }
@@ -1618,7 +1649,8 @@ void stepFoe(Foe& f, FoeWorld& w) {
     case 8: spikes(f, w); break;
     case 9: mine(f, w); break;
     case 10: crusher(f, w); break;
-    case 26: ninja(f, w); break;
+    case 26: case 33: ninja(f, w); break;
+    case 34: target(f, w); break;
     case 27: zombie(f, w); break;
     case 28: angel(f, w); break;
     case 11: launcher(f, w); break;
@@ -1749,7 +1781,7 @@ static void angel(Foe& f, FoeWorld& w) {
     case 510:                                                   // struck: she fades away (0.6 s)
         f.alpha = (unsigned char)std::max(0, 255 - f.w2E * 255 / 18); place();
         if (f.w2E >= 18) {                                      // and comes again at the far side from him
-            f.alpha = 0; f.w30 = (short)(samX < 320 ? 600 : 40); f.w32 = (short)(60 + w.random(200)); newDrift(); go(520);
+            f.alpha = 0; f.w30 = (short)(samX < 320 ? playR(600) : playL(40)); f.w32 = (short)(60 + w.random(200)); newDrift(); go(520);
         }
         break;
     case 520: f.alpha = (unsigned char)std::min(255, f.w2E * 255 / 24); toward(f.q.l, f.q.t, 2); place(); if (f.w2E >= 24) { f.alpha = 255; go(10); } break;   // fading in
@@ -1779,11 +1811,17 @@ bool rockHitsFoe(Foe& f, const QR& rock, FoeWorld& w) {
         if (sect(mkRect(f.r.l + 3, f.r.t, f.r.r - 3, f.r.t + 13), rock)) { f.st = 500; return true; }
         f.st = 31; f.w2E = 0; sound(w, 402); return true;            // (the body: it staggers)
     }
-    if (t == 26) {                                                       // (the ninja: its body, not its whole picture)
-        if (st >= 500) return false;
+    if (t == 26 || t == 33) {                                            // (the ninja: its body, not its whole picture)
+        if (st >= 500 || (t == 33 && st == 50)) return false;           // (the gold one, just hit, can't be hit again at once)
         QR body = mkRect(f.w30 - 8, f.r.b - 40, f.w30 + 8, f.r.b);
         if (!sect(body, rock)) return false;
+        if (t == 33 && ++f.wC < kGoldHits) { f.st = 50; f.w2E = 0; sound(w, 402); score(w, 500); return true; }   // (struck, not down yet)
         f.st = 500; return true;
+    }
+    if (t == 34) {                                                       // (a target: lights up)
+        if (f.st >= 100 || !sect(f.r, rock)) return false;               // (lit, it lets rocks by)
+        f.st = 100; f.f = mkRect(14, 0, 28, 14); sound(w, 422); score(w, 250);
+        return true;
     }
     QR rr = rock;
     if (t == 7) addR(rr, -4, -4, 4, 4);
@@ -1813,7 +1851,7 @@ QR placedBox(const Enemy& e) {
 // top of its box is that platform's height plus an amount for its type (types 11 and 13 place a second box). The
 // 'raw' types take a height in the platform number's place. Quagmire 3 numbers its floors as Sammy's platforms
 // (floor 1 is platform 1), so an enemy placed at its floor's height gets that floor's number.
-static bool rawPlace(int t) { return t == 5 || t == 16 || t == 17 || t == 20 || t == 24 || t == 25 || t == 28; }   // (28: Quagmire 3's angel, anywhere in the air)
+static bool rawPlace(int t) { return t == 5 || t == 16 || t == 17 || t == 20 || t == 24 || t == 25 || t == 28 || t == 34; }   // (28: Quagmire 3's angel, anywhere in the air)
 bool enemyPlaceTable(int t, int w6, int& a, int& b, int& c) {
     switch (t) {
     case 1: a = -10; b = 19; c = 10; return true;  case 2: a = -23; b = 50; c = 24; return true;
@@ -1828,7 +1866,9 @@ bool enemyPlaceTable(int t, int w6, int& a, int& b, int& c) {
     case 30: case 31: case 32: a = -44; b = 12; c = 44; return true;
     case 26: a = -40; b = 20; c = 40; return true;
     case 27: a = -20; b = 20; c = 20; return true;                      // (Quagmire 3's zombie: its gravestone)
-    case 28: a = 0; b = 24; c = 40; return true;                        // (Quagmire 3's angel: anywhere in the air)                      // (Quagmire 3's ninja)    // (Quagmire 3's red twin and blue hunter: Sammy's own box, standing)
+    case 28: a = 0; b = 24; c = 40; return true;                        // (Quagmire 3's angel: anywhere in the air)
+    case 33: a = -40; b = 20; c = 40; return true;                      // (the gold ninja, as the ninja)
+    case 34: a = 0; b = 14; c = 14; return true;                        // (a target: anywhere)                      // (Quagmire 3's ninja)    // (Quagmire 3's red twin and blue hunter: Sammy's own box, standing)
     }
     return false;
 }
@@ -1922,7 +1962,7 @@ Foe makeFoe(const Enemy& e, int slot, const std::vector<Plat>& plats, const std:
         const EnemyInfo* in = enemyInfo(t);
         if (in && in->onFloor && arg >= 1 && !rawPlace(t)) f.plat = platformNo(plats, arg);
     }
-    if (!f.plat.on) { f.plat.on = true; f.plat.l = 0; f.plat.r = 640; f.plat.y = (short)(py); f.plat.floor = -1; }
+    if (!f.plat.on) { f.plat.on = true; f.plat.l = (short)gPlayL; f.plat.r = (short)gPlayR; f.plat.y = (short)(py); f.plat.floor = -1; }
     return f;
 }
 

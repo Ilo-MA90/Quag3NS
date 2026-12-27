@@ -41,6 +41,7 @@ struct Look {
     void arm(const Sammy& s);
     void ladder(const Ladder& d);
     void lift(const QR& at, bool wide, int tiles = 2, Uint8 alpha = 255);   // a lift's bar (Sammy's platform tile set)
+    void wheel(const Wheel& w, const std::vector<SDL_Point>& ends, Uint8 alpha = 255);   // (Quagmire 3) a carousel's hub and spokes
     void startDome(const Level& L);
     void exitDome(const Level& L);
     void pad(const Level& L, const Pad& p);

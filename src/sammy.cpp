@@ -187,7 +187,8 @@ static bool landed(const Level& L, Sammy& s) {
                 got = true; s.plat = (int)i; s.pk = PK_LIFT;
                 s.r.b = d.r.t; s.r.t = (short)(s.r.b - 44);
                 s.onLift = true; applyKind(s);                           // (the flags then follow 'kind', as in Sammy)
-                if (d.horiz) { s.r.l += d.speed; s.r.r += d.speed; } else { s.r.t += d.speed; s.r.b += d.speed; }
+                if (d.wheel >= 0) { s.r.l += d.cdx; s.r.r += d.cdx; s.r.t += d.cdy; s.r.b += d.cdy; }
+                else if (d.horiz) { s.r.l += d.speed; s.r.r += d.speed; } else { s.r.t += d.speed; s.r.b += d.speed; }
             }
         }
     }
@@ -392,7 +393,9 @@ static int aimGroup(int band) { return band <= 3 ? 1 : band <= 7 ? 2 : band <= 1
 static void states(const Level& L, Sammy& s, const Params& P) {
     if ((s.st == 1 || s.st == 55) && s.sub == 2) s.sounds.push_back(398);   // the teleporter's beam (CODE 6 $41F8 -> CODE 3 $D0E)
     if (s.onLift) if (const LiftRT* d = liftOf(s)) {             // riding a lift: across, he moves with it; up and down,
-        if (d->horiz) { s.r.l += d->speed; s.r.r += d->speed; }  // his feet go 1 px into its top (not with the rotor up)
+        if (d->wheel >= 0) { s.r.l += d->cdx; s.r.r += d->cdx;     // (a carousel's: carried across with it, and up and down)
+            if (!s.rotor) { int h = s.r.b - s.r.t; s.r.b = (short)(d->r.t + 1); s.r.t = (short)(s.r.b - h); } }
+        else if (d->horiz) { s.r.l += d->speed; s.r.r += d->speed; }  // his feet go 1 px into its top (not with the rotor up)
         else if (!s.rotor) { int h = s.r.b - s.r.t; s.r.b = (short)(d->r.t + 1); s.r.t = (short)(s.r.b - h); }
     }
     if (s.st == 0 && s.ammo > 0) { s.st = 12; s.sub = 1; }       // CODE 2 $7A28: standing with rocks, Sammy raises his arm
@@ -1046,9 +1049,16 @@ static void syncOld(Sammy& s) {
 void liftTick(Sammy& s) {
     for (size_t i = 0; i < s.lifts.size(); i++) {
         LiftRT& d = s.lifts[i]; if (!d.on) continue;
-        if (d.horiz) { d.r.l += d.speed; d.r.r += d.speed; } else { d.r.t += d.speed; d.r.b += d.speed; }
-        if (d.horiz ? (d.r.r >= d.hi || d.r.l <= d.lo) : (d.r.b >= d.hi || d.r.t <= d.lo)) d.speed = -d.speed;
-        if (sect(mkRect(s.r.l + 3, s.r.b - d.speed - 2, s.r.r - 3, s.r.b + 2), d.r)) {
+        int reach = d.speed;                                       // (how far above his feet it can be, and still take him)
+        if (d.wheel >= 0) {                                        // (Quagmire 3) a carousel's platform: round its wheel, level
+            d.wAng += d.wStep; if (d.wAng > 6.2831853f) d.wAng -= 6.2831853f; else if (d.wAng < 0) d.wAng += 6.2831853f;
+            int w = d.r.r - d.r.l, cx = (int)std::lround(d.wCx + d.wR * std::cos(d.wAng)), cy = (int)std::lround(d.wCy + d.wR * std::sin(d.wAng));
+            QR n = mkRect(cx - w / 2, cy - 3, cx - w / 2 + w, cy + 3);
+            d.cdx = (short)(n.l - d.r.l); d.cdy = (short)(n.t - d.r.t); d.r = n; reach = std::abs(d.cdy);
+        }
+        else if (d.horiz) { d.r.l += d.speed; d.r.r += d.speed; } else { d.r.t += d.speed; d.r.b += d.speed; }
+        if (d.wheel < 0 && (d.horiz ? (d.r.r >= d.hi || d.r.l <= d.lo) : (d.r.b >= d.hi || d.r.t <= d.lo))) d.speed = -d.speed;
+        if (sect(mkRect(s.r.l + 3, s.r.b - reach - 2, s.r.r - 3, s.r.b + 2), d.r)) {
             s.kind = 4; applyKind(s); s.plat = (int)i; s.pk = PK_LIFT;
             if (!(s.rotor && d.horiz && s.kUp)) { int h = s.r.b - s.r.t; s.r.b = d.r.t; s.r.t = (short)(s.r.b - h); }
         }

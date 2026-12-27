@@ -104,6 +104,7 @@ OrigLevel buildOrig(const Level& L, int lvl) {
     for (size_t i = 0; i < L.walls.size(); i++) {
         const Wall& w = L.walls[i];
         if (i >= (size_t)kMaxWalls) { problem("more than 8 walls"); break; }
+        if (w.lock) problem(w.lock == 1 ? "a locked wall (Quagmire 3's own)" : "a target gate (Quagmire 3's own)");
         e.word((int)i + 1); e.word(R(w.top)); e.word(R(w.bot)); e.word(R(w.x)); e.byte(w.style ? 1 : 0); e.call(J_WALL);
     }
     for (size_t i = 0; i < L.bars.size(); i++) {
@@ -123,7 +124,7 @@ OrigLevel buildOrig(const Level& L, int lvl) {
     int ni = 0;
     for (size_t i = 0; i < L.items.size(); i++) {
         const Item& it = L.items[i]; int n = sammyItemNo(it.type);
-        if (!n) { problem(it.type == ITEM_SCROLL ? "a ninja scroll (Quagmire 3's own)" : "a boost item (Sammy has none)"); continue; }
+        if (!n) { problem(it.type == ITEM_SCROLL ? "a ninja scroll (Quagmire 3's own)" : it.type == ITEM_KEY ? "a key (Quagmire 3's own)" : "a boost item (Sammy has none)"); continue; }
         QR b = itemBox(it);
         int p = -1; for (int q = 1; q <= 8 && p < 0; q++) if (py[q] == b.b && px1[q] <= b.l + (b.r - b.l) / 2 && b.l + (b.r - b.l) / 2 <= px2[q]) p = q;
         if (p < 0) { problem(std::string(itemLabel(it.type)) + " not sitting on a floor"); continue; }
@@ -146,6 +147,7 @@ OrigLevel buildOrig(const Level& L, int lvl) {
         if (n.type == 26) { problem(who + ": Quagmire 3's own ninja, not in Sammy"); continue; }
         if (n.type == 27) { problem(who + ": Quagmire 3's own zombie, not in Sammy"); continue; }
         if (n.type == 28) { problem(who + ": Quagmire 3's own angel, not in Sammy"); continue; }
+        if (n.type == kGoldNinjaType || n.type == kTargetType) { problem(who + ": Quagmire 3's own, not in Sammy"); continue; }
         if (!enemyPlaceTable(n.type, n.w6, a, b, c) && !rawY(n.type) && n.type != 21) { problem(who + ": Sammy's levels can't place this kind"); continue; }
         int arg = enemyPlatArg(n, plats, &bars, &wallsNo);
         if (arg < 0) { problem(who + (n.type == 18 ? " is not on a bar" : n.type == 17 ? " has no wall for its nest" : n.type == 20 ? " is not on the side of a wall" : " is not standing on a floor")); continue; }
@@ -169,6 +171,8 @@ std::vector<std::string> notLikeSammy(const Level& L, const Params& P) {
     if (P.coyote > 0) v.push_back("jump grace is on in the settings (Sammy has none)");
     if (P.momentum) v.push_back("momentum is on in the settings (Sammy has none)");
     if (L.acid.on) v.push_back("rising acid (Quagmire 3's own, not in Sammy)");
+    if (!L.wheels.empty()) v.push_back("a carousel (Quagmire 3's own, not in Sammy)");
+    if (L.tiles > 5) v.push_back("Quagmire 3's own platform look (Sammy has five)");
     { bool any = false; for (auto& f : L.floors) for (size_t k = 0; k < f.traps.size(); k++) any |= f.seen(k);
       if (any) v.push_back("trapdoors that show (Quagmire 3's own: Sammy's are always hidden)"); }
     std::sort(v.begin(), v.end()); v.erase(std::unique(v.begin(), v.end()), v.end());
