@@ -157,7 +157,7 @@ stride lands while it shuffles in, and a call with each kick or chop. Struck, it
 
 ## Lock sounds, mines and the top aim (Quagmire 3's own)
 
-Three recorded sounds (src/lock_sounds.inc, 24 kHz, played like the ninja's): 485 when a code lock's code goes in right
+Three recorded sounds (src/lock_sounds.inc, 24 kHz, played like the ninja's): 485, a jingle, when a code lock's code goes in right
 or a target gate opens (Sammy played 431 for the code), 486 when Sammy picks up a key, 487 when a key opens its wall
 (Params::lockFx). Every mine kills (Params::mineKills; Sammy's small mine halved his health). The aim stops at band 2,
 straight up: Sammy's band 1, past it, leaned forward again, so the stick's top was a little off vertical.
@@ -191,6 +191,48 @@ The Switch menu's **Character** goes round Sammy 2026 (Quagmire 3's colours, the
 colours) and Hum-Bot (the first Quagmire's grey robot: its sheet, tools/art/humbot_robot.png, is laid out frame for
 frame as Sammy's, so it plays the same). It changes his frames, his raised arm and the lives counter's icon; it is kept
 with the other settings. The twins and the blue hunter look as they always have.
+
+## The sniper rifle and the scope (Quagmire 3's own)
+
+Two items (`item sniper x y`, `item scope x y`; in the editor's Items palette), each kept until Sammy goes through to the
+next level (losing a life keeps them), each shown on the status bar beside the keys:
+- **Sniper rifle**: his rocks fly straight, half as fast again, until they meet something or leave the play area; a red
+  laser sight shows the line, to the first pillar, solid floor or enemy in its way.
+- **Scope**: a dotted red line shows the path his next rock would take (its arc, with shot power), to the first thing
+  in its way; its dots march out from his hand along it, again and again. With both, the sniper's laser (bright pulses
+  run out along it).
+- With the sniper, a long gun-metal barrel shows on his arm while it is up, and his rocks leave from its muzzle, so the
+  laser runs on from the barrel. The right stick (the pointer on the Mac) aims at any angle all the way round, and Sammy
+  turns to face it; without it, the stick's left/right still sets shot power, which the scope's arc follows.
+- The laser and the scope line show only while his arm is up to throw: not while rolling, and not with no rocks left.
+
+## Training (Quagmire 3's own)
+
+Levels numbered **900 and up** in the levels folder are the training levels: `tools/make_campaign.py` puts them in a
+list of their own (`kTraining`), so they're never part of the campaign or its Level Select. On the Switch, the title
+screen's - menu has **Training**: a page listing the lessons reached so far (kept in `training.txt`; all of them once
+reached), any of which starts training from there. In training, lives never run out (health still drops, so you learn
+what hurts), going back a level by the start teleporter is off, the level box says "Training N", and finishing the
+last lesson goes back to the title. No rewards: it's purely help. On the Mac, they're ordinary files in the Levels
+folder, made and tested in the editor as usual.
+
+**Message signs** (sign types 4 and 5; in the editor, a selected sign's **9 / 0** goes through the colours and then
+these two; they show as a little speech box, "i" or "!"):
+- **4, intro message:** unseen in the game. It opens by itself once Sammy has beamed in and stands (can move).
+- **5, message at a spot:** unseen. It opens when Sammy's middle comes within 14 px across of it, from its floor up
+  90 px (the box drawn round it in the editor).
+- Each opens once per visit to the level (losing a life doesn't bring it back; coming to the level again does; on the
+  Mac, each play-test is a new visit). The game waits while it's up. For 1.5 s no press closes it (a bar fills
+  under the words), then any button does. It sits high on the screen, clear of the play.
+- Words in square brackets become each control as that machine has it: [move] [left] [right] [up] [down] [jump]
+  [throw] [aim] [power] [action] [rotor] [sniperaim] [pause] [menu].
+- They work in any level, so the main game can use them too. Sammy has no such signs (the "As in Sammy?" panel says so).
+
+The 27 lessons (900-926): Portal to Portal, Stopping and Turning, Jumping, Ladders, Mind the Drop, Picking Things Up,
+Lifts, Bars, Throwing, Shot Power, Meanies, Lock and Key, The Code Lock, The Rotor, Trapdoors, Carousels, Teleporters,
+Bats and Mines, Clear the Way, The Ninja Scroll, The Scope, The Sniper, Questions, Rising Acid, The Red Twin, The Blue
+Hunter, Graduation. All flat floors; where a miss could happen there's a safe floor below and a ladder back up. Each
+was played through in the real game (the search, or the scripted presses).
 
 ## Music (Quagmire 3's own)
 

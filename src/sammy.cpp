@@ -712,10 +712,8 @@ static void states(const Level& L, Sammy& s, const Params& P) {
         if (s.sub == 4) s.sounds.push_back(427);
         if (s.sub == 7) {
             s.sub = 1; s.st = 13;
-            s.throwNow = true; s.thrown = newRock(s);            // CODE 2 $755E: the rock leaves his hand
-            if (s.shotPower != 0) {                              // (Quagmire 3, as in the Quagmire ports) shot power, at the moment it leaves
-                float f = 1.0f + 0.35f * std::max(-1.0f, std::min(1.0f, s.shotPower));
-                s.thrown.dx = (int)std::lround(s.thrown.dx * f); s.thrown.dy = (int)std::lround(s.thrown.dy * f); }
+            s.throwNow = true; s.thrown = aimedRock(s);          // CODE 2 $755E: the rock leaves his hand (Quagmire 3: with shot
+                                                                 //  power, as in the Quagmire ports, and the sniper's)
             if (s.ammo <= 1) s.st = 15;                          // (the rock is counted off when it is thrown)
         }
         break;
@@ -935,6 +933,11 @@ static void syncOld(Sammy& s);
 void sammyTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
     gMomentum = P.momentum; gPickReach = P.pickReach; gBarHold = P.barHold; gLockFx = P.lockFx; gMineKills = P.mineKills; gBatHurt = P.batHurt; gTrapFix = P.trapFix; gJumpHold = P.jumpHold; gNoFlyer = P.noFlyer; gLockRandom = P.lockRandom;
     s.shotPower = in.power;
+    if (s.sniper && in.snAim) {                                    // (Quagmire 3) the sniper's aim, any angle: aiming behind him, he turns
+        s.snAng = in.snAng; s.snSet = true;
+        const float c = std::cos(in.snAng);
+        if ((s.st == 12 || s.st == 13) && std::fabs(c) > 0.05f) s.face = c > 0 ? 1 : 0;
+    }
     s.pr = s.r;                                                   // where he was last drawn
     s.throwNow = false; s.lifeLost = false; s.pickNow = false; s.teleportNow = false; s.stackJunk = false;
     if (s.boost > 0) s.boost = std::max(0, s.boost - 2);

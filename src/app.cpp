@@ -33,6 +33,7 @@ static const Col C_BG = rgb(0x121419), C_PANEL = rgb(0x1a1d25), C_LINE = rgb(0x2
 // ---------------- files ----------------
 #ifdef NINJA_EL
 #include "ninja_levels.inc"          // (Ninja El: its one level, the arena)
+static const CampaignLevel kTraining[] = {{"", ""}}; static const int kTrainingCount = 0;   // (no training levels)
 #define GAME_NAME "Ninja El"
 #else
 #include "campaign_levels.inc"
@@ -41,7 +42,8 @@ static const Col C_BG = rgb(0x121419), C_PANEL = rgb(0x1a1d25), C_LINE = rgb(0x2
 // (a path "campaign:NNN" is one of the game's own levels, inside the program)
 static std::string readFile(const fs::path& p) {
     const std::string n = p.string();
-    if (n.rfind("campaign:", 0) == 0) { for (int i = 0; i < kCampaignCount; i++) if (n.compare(9, std::string::npos, kCampaign[i].name) == 0) return kCampaign[i].text; return ""; }
+    if (n.rfind("campaign:", 0) == 0) { for (int i = 0; i < kCampaignCount; i++) if (n.compare(9, std::string::npos, kCampaign[i].name) == 0) return kCampaign[i].text;
+        for (int i = 0; i < kTrainingCount; i++) if (n.compare(9, std::string::npos, kTraining[i].name) == 0) return kTraining[i].text; return ""; }   // (and the training levels)
     std::ifstream f(p, std::ios::binary); std::stringstream ss; ss << f.rdbuf(); return ss.str(); }
 static bool writeFile(const fs::path& p, const std::string& s) { std::ofstream f(p, std::ios::binary); f << s; return (bool)f; }
 
@@ -97,13 +99,14 @@ struct App {
     int enemyType = 3;                                     // enemy the Enemies tool places
     int itemType = ITEM_HEALTH;                            // item the Items tool places
     static constexpr int kItemPalette[] = {ITEM_HEALTH, ITEM_FULLHEALTH, ITEM_LIFE, ITEM_POINTS, ITEM_POISON, ITEM_DEADLY, ITEM_HALFSCORE,
-                                           ITEM_ZEROSCORE, ITEM_AMMO5, ITEM_AMMO3, ITEM_FUEL, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY};
+                                           ITEM_ZEROSCORE, ITEM_AMMO5, ITEM_AMMO3, ITEM_FUEL, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY, ITEM_SNIPER, ITEM_SCOPE};
     static constexpr int kItemPaletteN = (int)(sizeof kItemPalette / sizeof kItemPalette[0]);
     Uint32 lastClickT = 0; float lastClickX = -99, lastClickY = -99;
     bool renaming = false; std::string nameEdit; int signEdit = -1;   // signEdit: the sign whose message is being typed
     int quizEdit = -1, quizStep = 0; std::vector<std::string> quizDraft;   // a white twin's question being typed: which one, which part
     // play
     bool playing = false; Sammy sam; Input held; bool jumpQ = false, rotorQ = false, fireQ = false, hatQ = false; int deadT = 0, playFrames = 0;
+    float snAng = 0; bool snAngSet = false;                 // (Quagmire 3) the sniper's aim, any angle
     float padAim = kAimLevel; bool padAiming = false; float padStickY = 0, padStickX = 0; bool trigHeld = false;   // controller aim (right stick), stays where it is left
     SDL_Cursor* crossCursor = nullptr; SDL_Cursor* arrowCursor = nullptr;
     std::vector<Vec2> lastTrail; std::string lastResult;
@@ -339,9 +342,11 @@ struct App {
         autosave(); loadParams(); L.build();
         Vec2 at = L.start;
         if (fromMouse && inField(mx, my)) at = toWorld(mx, my);
+        { std::string here = cur >= 0 && cur < (int)files.size() ? files[cur].string() : std::string();   // (a new visit: its messages again)
+          if (!switchUI || here != msgFor) { msgSeen.assign(L.signs.size(), 0); msgFor = here; } msgHold = 0; }
         sam = newSammy(L, at); playing = true; deadT = 0; playFrames = 0; held = Input(); jumpQ = rotorQ = fireQ = hatQ = false; padHatHeld = false; padAiming = false; signKey = 0; signClick = false; signPad = 255; quizSel = 0; quizRows.clear();
         if (switchUI) { padAiming = true; padAim = (float)sam.aim; nxLogical = 0; }   // (no pointer: the right stick aims, from Sammy's own start)
-        sam.backOK = !L.survival && cur > 0 && cur % 5 != 0 && cur < (int)files.size();   // (back a level by the start teleporter, as in Sammy: not
+        sam.backOK = !training && !L.survival && cur > 0 && cur % 5 != 0 && cur < (int)files.size();   // (back a level by the start teleporter, as in Sammy: not
                                                                                       //  from level 1 or a checkpoint level, 6, 11 ...)
         if (crossCursor) SDL_SetCursor(crossCursor);
     }
@@ -355,6 +360,25 @@ struct App {
         lastResult = b;
     }
     bool padJumpHeld = false, padRotorHeld = false, padFireHeld = false, padHatHeld = false; int wonT = 0;
+    // (Quagmire 3) message signs (types 4, 5): which have opened on this visit to the level, and how long the open one has
+    // been up (a press closes it only after kMsgHold frames)
+    std::vector<char> msgSeen; std::string msgFor; int msgHold = 0;
+    bool msgUp() const { return playing && sam.signNow >= 0 && sam.signNow < (int)L.signs.size() && L.signs[sam.signNow].isMessage(); }
+    bool msgLocked() const { return msgUp() && msgHold < kMsgHold; }
+    void msgOpen() {                                                 // a message sign whose time has come opens (the game waits)
+        if (sam.signNow >= 0 || sam.won || sam.dead || sam.health <= 0) return;
+        msgSeen.resize(L.signs.size(), 0);
+        const int cx = (sam.r.l + sam.r.r) / 2;
+        for (size_t i = 0; i < L.signs.size(); i++) {
+            const Sign& g = L.signs[i]; if (!g.isMessage() || msgSeen[i]) continue;
+            bool now = false;
+            if (g.type == 4) now = sam.st == 0;                     // (he has beamed in, landed and stands: he can move)
+            else { const int x = (int)std::lround(g.x) + 4, y = (int)std::lround(g.y);
+                   now = cx >= x - kMsgZoneW && cx <= x + kMsgZoneW && sam.r.b >= y - kMsgZoneH && sam.r.t <= y; }
+            if (now) { msgSeen[i] = 1; sam.signNow = (int)i; msgHold = 0; return; }
+        }
+    }
+    static constexpr int kMsgZoneW = 14, kMsgZoneH = 90;            // (a message at a spot: Sammy's middle within 14 px across, over 90 px up)
     SDL_Keycode signKey = 0; bool signClick = false; Uint8 signPad = 255;                   // the key / click that closed a sign's message, until let go
     // (Quagmire 3) a white twin's question: the answer picked so far, and where the answers are drawn (for the mouse)
     int quizSel = 0; std::vector<SDL_FRect> quizRows;
@@ -381,6 +405,15 @@ struct App {
             // away = up to 35% shorter; it counts at the moment the rock leaves his hand, and springs back to normal
             float ax = std::fabs(padStickX);
             in.power = ax > 0.3f ? (padStickX > 0 ? 1.f : -1.f) * (sam.face == 1 ? 1.f : -1.f) * std::min(1.f, (ax - 0.3f) / 0.5f) : 0.f; }
+        if (sam.sniper) {   // (Quagmire 3) the sniper rifle: the right stick (or, on the Mac, the pointer) points the shot, any angle
+            if (!snAngSet) { snAng = sam.face ? 0.0f : 3.14159265f; snAngSet = true; }
+            if (padStickX * padStickX + padStickY * padStickY > 0.35f * 0.35f) snAng = std::atan2(padStickY, padStickX);
+            else if (!switchUI && !padAiming) { Vec2 w = toWorld(mx, my); float hx = (sam.r.l + sam.r.r) / 2.0f, hy = sam.r.t + 15.0f;
+                if (std::fabs(w.x - hx) + std::fabs(w.y - hy) > 6) snAng = std::atan2(w.y - hy, w.x - hx); }
+            in.snAim = true; in.snAng = snAng; in.power = 0;
+            const float deg = std::fabs(std::atan2(std::cos(snAng), -std::sin(snAng))) * 57.2958f;   // (from straight up, 0-180)
+            in.aim = std::max(2, std::min(kAimBands, deg <= 90 ? 2 + (int)std::lround(deg * 7 / 90) : 9 + (int)std::lround((deg - 90) * 8 / 90)));
+        } else snAngSet = false;
         {   // what is held down right now (Sammy polls his keys every tick)
             const Uint8* ks = SDL_GetKeyboardState(nullptr);
             in.jumpHeld = held.jumpHeld || (ks[SDL_SCANCODE_SPACE] && signKey != SDLK_SPACE) || padJumpHeld;
@@ -414,11 +447,13 @@ struct App {
             wonT = 0;
             if (more) {
                 nxNextLevel();
-            } else { stopPlay(); setStatus("That was the last level - well done"); if (switchUI) { fadeA = 255; if (campaign) { nxMode = 2; endT = 0; } } }
+            } else { stopPlay(); setStatus("That was the last level - well done"); if (switchUI) { fadeA = 255; if (training) nxToTitle(); else if (campaign) { nxMode = 2; endT = 0; } } }   // (training's last lesson: back to the title)
             return;
         }
-        if (sam.signNow >= 0) return;                                   // a sign's message is up: the game waits (as in Sammy)
-        stepSammy(L, sam, P, in); playFrames++;
+        if (transPhase == 0) msgOpen();                                // (Quagmire 3) a message sign's time: it opens
+        if (sam.signNow >= 0) { if (msgUp()) msgHold++; return; }     // a sign's message is up: the game waits (as in Sammy)
+        stepSammy(L, sam, P, in);
+        if (training && sam.lives < 3) sam.lives = 3;                // (Quagmire 3: training: lives never run out) playFrames++;
         for (int id : sam.sounds) Sound::play(id);
         {   // (Quagmire 3) the angel's singing: as loud, and as echoing, as the nearest singing angel is near
             float nearest = 1e9f; const float sx = (sam.r.l + sam.r.r) / 2.0f, sy = (sam.r.t + sam.r.b) / 2.0f;
@@ -535,7 +570,7 @@ struct App {
                 if (mx >= q.x && mx < q.x + q.w && my >= q.y && my < q.y + q.h) { quizSel = (int)i; quizAnswer(); signClick = true; } }
             return;
         }
-        if (playing && sam.signNow >= 0) { sam.signNow = -1; signClick = true; return; }   // a click also goes on from a sign's message
+        if (playing && sam.signNow >= 0) { if (!msgLocked()) { sam.signNow = -1; signClick = true; } return; }   // a click also goes on from a sign's message
         if (playing) { if (button == SDL_BUTTON_LEFT) { fireQ = true; padAiming = false; } return; }
         if (!inField(mx, my)) return;
         Vec2 w = mouseWorld(false), ws = mouseWorld(true);
@@ -775,7 +810,7 @@ struct App {
             }
         }                                                                   // (a key let go still lets go: below)
         else if (playing && sam.signNow >= 0 && down) {                     // a sign's message is up: any key goes on
-            if (!repeat) { sam.signNow = -1; signKey = k; }                // (that press is the message's: the game doesn't see
+            if (!repeat && !msgLocked()) { sam.signNow = -1; signKey = k; }   // (that press is the message's: the game doesn't see
             return;                                                         //  that key until it is let go, as in Sammy)
         }
         // (Quagmire 3) a key let go while a message was up still counts as let go: before, it was lost, and the game
@@ -846,7 +881,7 @@ struct App {
                 pushUndo(); Lift& d = L.lifts[sel.i]; int s = std::abs(d.speed), dir = d.speed < 0 ? -1 : 1;
                 if (k == SDLK_0) s = std::min(4, s + 1); else if (s > 1) s--; else dir = -dir;
                 d.speed = s * dir; changed(); }
-            else if (sel.k == Sel::SIGN) { pushUndo(); auto& gg = L.signs[sel.i]; gg.type = (gg.type + (k == SDLK_0 ? 0 : 1)) % 3 + 1; changed(); }
+            else if (sel.k == Sel::SIGN) { pushUndo(); auto& gg = L.signs[sel.i]; gg.type = (gg.type + (k == SDLK_0 ? 0 : 3)) % 5 + 1; changed(); }   // (4, 5: Quagmire 3's message signs)
             else if (sel.k == Sel::WHEEL) { pushUndo(); auto& c = L.wheels[sel.i]; c.speed = std::max(-360, std::min(360, c.speed + (k == SDLK_0 ? 5 : -5))); changed(); }
             else if (sel.k == Sel::ACID) { pushUndo(); L.acid.delay = std::max(0, std::min(60, L.acid.delay + (k == SDLK_9 ? -1 : 1))); changed(); }
             else if (sel.k == Sel::LOCK) {                                  // 2-5 buttons
@@ -896,7 +931,7 @@ struct App {
                 return;
             }
         }                                                                   // (a button let go still lets go: below)
-        else if (sam.signNow >= 0 && down) { sam.signNow = -1; signPad = b; return; }  // a sign's message: a button goes on
+        else if (sam.signNow >= 0 && down) { if (!msgLocked()) { sam.signNow = -1; signPad = b; } return; }  // a sign's message: a button goes on
         // (Quagmire 3) a button let go while a message was up still counts as let go: before, it was lost, and the game
         // went on thinking it held (X held: he read the sign again and again; the d-pad: he stood pushing, shaking)
         if (b == signPad) { if (down) return; signPad = 255; }                        // (and isn't the game's until let go)
@@ -980,6 +1015,23 @@ struct App {
     int introT = 0; SDL_Texture* logoTex = nullptr;                 // (the first Quagmire's CelluSoft card and its fanfare)
     bool campaign = false; int bestLevel = 1, myCur = 0, lvlSel = 0, endT = 0;
     std::vector<fs::path> campFiles, myFiles;
+    // (Quagmire 3) training: the levels numbered 900 and up, played in order from the title menu's Training page; lives
+    // never run out; the furthest lesson reached is kept in training.txt; the last one goes back to the title
+    bool training = false; int trainBest = 1; std::vector<fs::path> trainFiles;
+    fs::path nxTrainPath() const { return home / "training.txt"; }
+    std::string trainName(int i) const {                            // a lesson's name: its level's name line
+        std::istringstream in(readFile(trainFiles[i])); std::string ln;
+        while (std::getline(in, ln)) if (ln.rfind("name ", 0) == 0) return ln.substr(5);
+        return "Lesson " + std::to_string(i + 1); }
+    void nxLoadTraining() { std::ifstream f(nxTrainPath()); int b = 1; if (f >> b && b >= 1) trainBest = std::max(1, std::min(b, (int)trainFiles.size())); }
+    void nxStartTraining(int lesson) {
+        if (trainFiles.empty()) return;
+        Sound::stopIntro(); Sound::playStart();
+        if (playing) stopPlay();
+        if (!campaign) { myFiles = files; myCur = cur; }
+        campaign = training = true; files = trainFiles; openLevel(lesson - 1); nxMode = 0; page = 0;
+        nxPlay(); nxReached(lesson);
+    }
     bool quitSting = false;                                         // (Return to Title from a game played the poison's sting)
     titleanim::Title titleAnim;                                     // (the title screen, gently animated)
     fs::path nxProgressPath() const { return home / "progress.txt"; }
@@ -990,20 +1042,21 @@ struct App {
     void nxLoadProgress() { std::ifstream f(nxProgressPath()); int b = 1; if (f >> b && b >= 1) bestLevel = std::max(1, std::min(b, (int)campFiles.size())); }
     void nxSaveProgress() { std::ofstream(nxProgressPath()) << bestLevel << "\n"; }
     std::vector<int> nxCheckpoints() const { std::vector<int> v; for (int l = 1; l <= (int)campFiles.size(); l += 5) if (l <= bestLevel) v.push_back(l); if (v.empty()) v.push_back(1); return v; }
-    void nxReached(int lvl) { if (campaign && lvl > bestLevel) { bestLevel = lvl; nxSaveProgress(); } }
+    void nxReached(int lvl) { if (training) { if (lvl > trainBest) { trainBest = lvl; std::ofstream(nxTrainPath()) << trainBest << "\n"; } return; }
+                              if (campaign && lvl > bestLevel) { bestLevel = lvl; nxSaveProgress(); } }
     void nxMakeTitle() {
         if (logoTex) { SDL_DestroyTexture(logoTex); logoTex = nullptr; }
         { SDL_RWops* rw = SDL_RWFromConstMem(kLogoBmp, (int)sizeof kLogoBmp); SDL_Surface* s = rw ? SDL_LoadBMP_RW(rw, 1) : nullptr;
           if (s) { logoTex = SDL_CreateTextureFromSurface(ren, s); SDL_FreeSurface(s); if (logoTex) SDL_SetTextureScaleMode(logoTex, SDL_ScaleModeNearest); } }
         titleAnim.init(ren);                                        // the title screen, in layers (title_anim.h)
     }
-    void nxLeaveCampaign() { if (campaign) { campaign = false; files = myFiles; openLevel(myCur); } }
+    void nxLeaveCampaign() { if (campaign) { campaign = training = false; files = myFiles; openLevel(myCur); } msgFor.clear(); }
     void nxStartCampaign(int lvl) {                                 // a new game at level lvl (1, or a checkpoint)
         if (campFiles.empty()) return;
         Sound::stopIntro(); Sound::playStart();                    // (a new game, or from Level Select: the Start sound)
         if (playing) stopPlay();
         if (!campaign) { myFiles = files; myCur = cur; }
-        campaign = true; files = campFiles; openLevel(lvl - 1); nxMode = 0; page = 0;
+        campaign = true; training = false; files = campFiles; openLevel(lvl - 1); nxMode = 0; page = 0;
         nxPlay(); nxReached(lvl);
     }
     void nxToTitle() { transPhase = 0; if (playing) stopPlay(); nxLeaveCampaign(); nxMode = 0; menuOpen = paused = false; goT = 0; endT = 0; page = 0; fadeA = 255; }
@@ -1020,6 +1073,7 @@ struct App {
         bool title = !playing && nxMode == 0;
 #ifndef NINJA_EL
         if (title) v.push_back(7);                                   // (My Levels is gone from the Switch: the Mac is for trying levels)
+        if (title && !trainFiles.empty()) v.push_back(12);           // (Quagmire 3: Training)
 #endif
         if (playing && !campaign) v.push_back(1);
         v.push_back(11); v.push_back(2); v.push_back(5); v.push_back(6); v.push_back(10); v.push_back(3);   // (11: the character)
@@ -1034,7 +1088,7 @@ struct App {
             if (!down) return;
             const int was[4] = {page, mainSel, lvlSel, (int)menuOpen};
             menuButton(b);
-            if (!menuOpen && campaign && playing && was[0] == 1) return;   // (a game started from Level Select: the Start sound plays)
+            if (!menuOpen && campaign && playing && (was[0] == 1 || was[0] == 3)) return;   // (a game started from Level Select: the Start sound plays)
             if (quitSting) { quitSting = false; return; }                // (the sting instead of the click)
             if (b == NB_A || b == NB_PLUS) Sound::playClick(true);
             else if (page != was[0] || mainSel != was[1] || lvlSel != was[2] || (int)menuOpen != was[3]) Sound::playClick(false);
@@ -1046,15 +1100,16 @@ struct App {
         {
             std::vector<int> it = nxItems();
             if (page == 2) { if (b == NB_A || b == NB_B || b == NB_MINUS) page = 0; return; }
-            if (page == 1) {                                        // Level Select: the checkpoints reached (columns of 10)
-                std::vector<int> cp = nxCheckpoints(); int n = (int)cp.size();
+            if (page == 1 || page == 3) {                           // Level Select: the checkpoints reached (columns of 10); Training: the lessons reached
+                std::vector<int> cp; if (page == 3) for (int l = 1; l <= trainBest; l++) cp.push_back(l); else cp = nxCheckpoints();
+                int n = (int)cp.size();
                 lvlSel = std::max(0, std::min(lvlSel, n - 1));
                 if (b == NB_DU || b == NB_SU) lvlSel = (lvlSel + n - 1) % n;
                 else if (b == NB_DD || b == NB_SD) lvlSel = (lvlSel + 1) % n;
                 else if ((b == NB_DR || b == NB_SR) && lvlSel + 10 < n) lvlSel += 10;
                 else if ((b == NB_DL || b == NB_SL) && lvlSel >= 10) lvlSel -= 10;
                 else if (b == NB_B || b == NB_MINUS) page = 0;
-                else if (b == NB_A || b == NB_PLUS) { menuOpen = false; nxStartCampaign(cp[lvlSel]); }
+                else if (b == NB_A || b == NB_PLUS) { menuOpen = false; if (page == 3) nxStartTraining(cp[lvlSel]); else nxStartCampaign(cp[lvlSel]); }
                 return;
             }
             if (b == NB_DU || b == NB_SU) mainSel = (mainSel + (int)it.size() - 1) % (int)it.size();
@@ -1072,6 +1127,7 @@ struct App {
                 else if (id == 3) page = 2;
                 else if (id == 4) nxPlay();
                 else if (id == 7) { page = 1; lvlSel = (int)nxCheckpoints().size() - 1; }
+                else if (id == 12) { page = 3; lvlSel = trainBest - 1; }
                 else if (id == 8) nxGoToLevels();
                 else if (id == 9) { bool inGame = playing; nxToTitle(); if (inGame) { Sound::play(409); quitSting = true; } }   // (leaving a game: the poison's sting)
             }
@@ -1121,7 +1177,7 @@ struct App {
         if (H_(NB_A) | H_(NB_B)) now |= 16;                          // A or B: jump
         if (H_(NB_X)) now |= 32;                                      // X: Sammy's "Q" (rotor, read, press, arm)
         if (H_(NB_L) | H_(NB_R) | H_(NB_ZL) | H_(NB_ZR)) now |= 64;  // L, R, ZL, ZR: throw
-        if (sam.signNow >= 0 && H_(NB_PLUS)) now |= 128;             // (+ also goes on from a sign's message)
+        if (sam.signNow >= 0) { for (int bb : {NB_PLUS, NB_MINUS, NB_Y, NB_DU, NB_DD, NB_DL, NB_DR, NB_SU, NB_SD, NB_SL, NB_SR, NB_RSTICK}) if (H_(bb)) now |= 128; }             // (+ also goes on from a sign's message)
         if (H_(NB_LSTICK)) now |= 256;                               // L3 (press the left stick): the rotor, and only the rotor
         static const Uint8 code[9] = {SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
                                       SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, SDL_CONTROLLER_BUTTON_GUIDE,
@@ -1221,23 +1277,25 @@ struct App {
                               {"Right stick left/right", "shot power (the way you face = further)"},
                               {"ZR / R / ZL / L", "throw (hold to keep throwing)"}, {"+", "pause"}, {"-", "this menu"}};
         else if (page == 1) { for (int l : nxCheckpoints()) { char b[40]; snprintf(b, sizeof b, l == 1 ? "Level 1  (new game)" : "Level %d", l); items.push_back(b); } }
-        else for (int id : nxItems()) items.push_back(id == 0 ? "Resume" : id == 1 ? "Level List" : id == 7 ? "Level Select" : id == 8 ? "My Levels" : id == 9 ? "Return to Title"
+        else if (page == 3) { for (int l = 1; l <= trainBest && l <= (int)trainFiles.size(); l++) { std::string nm = trainName(l - 1); items.push_back(std::to_string(l) + "  " + nm); } }
+        else for (int id : nxItems()) items.push_back(id == 0 ? "Resume" : id == 1 ? "Level List" : id == 7 ? "Level Select" : id == 12 ? "Training" : id == 8 ? "My Levels" : id == 9 ? "Return to Title"
                                         : id == 2 ? (nxSound ? "Sound:  On" : "Sound:  Off")
                                         : id == 5 ? (nxFilter ? "Picture:  Sharp" : "Picture:  Smooth") : id == 6 ? (nxScan == 0 ? "Scanlines:  Off" : nxScan == 1 ? "Scanlines:  Light" : "Scanlines:  Strong") : id == 10 ? (nxMotion ? "Background motion:  On" : "Background motion:  Off")
                                         : id == 11 ? (nxChar == 1 ? "Character:  Sammy Original" : nxChar == 2 ? "Character:  Hum-Bot" : "Character:  Sammy 2026")
                                         : id == 3 ? "Controls" : "Restart Level");
         int n = page == 2 ? (int)ctl.size() : (int)items.size();
-        const int cols = page == 1 ? std::max(1, (n + 9) / 10) : 1, rows = page == 1 ? std::min(n, 10) : n;   // (columns of 10: 101 levels make 21 checkpoints)
-        float rowH = 31 * k, head = 70 * k, foot = 38 * k, w = (page == 2 ? 640 : page == 1 && cols >= 3 ? 760 : page == 1 && cols == 2 ? 560 : 380) * k, h = head + foot + rows * rowH;
+        const bool grid = page == 1 || page == 3;
+        const int cols = grid ? std::max(1, (n + 9) / 10) : 1, rows = grid ? std::min(n, 10) : n;   // (columns of 10: 101 levels make 21 checkpoints)
+        float rowH = 31 * k, head = 70 * k, foot = 38 * k, w = (page == 2 ? 640 : page == 3 ? (cols >= 3 ? 1000 : cols == 2 ? 760 : 420) : page == 1 && cols >= 3 ? 760 : page == 1 && cols == 2 ? 560 : 380) * k, h = head + foot + rows * rowH;
         float cx = W / 2, cy = H / 2, x0 = cx - w / 2, y0 = cy - h / 2;
         nxPanel(cx, cy, w, h);
-        if (page == 2 || page == 1) { const char* tt = page == 2 ? "CONTROLS" : "LEVEL SELECT"; float tw = g.textWidth(tt, 26 * k, true); g.text(tt, cx - tw / 2, y0 + 16 * k, 26 * k, rgb(0x9B2257), true); }
+        if (page == 2 || page == 1 || page == 3) { const char* tt = page == 2 ? "CONTROLS" : page == 3 ? "TRAINING" : "LEVEL SELECT"; float tw = g.textWidth(tt, 26 * k, true); g.text(tt, cx - tw / 2, y0 + 16 * k, 26 * k, rgb(0x9B2257), true); }
         else { float tq = g.textWidth("QUAGMIRE 3", 26 * k, true), tn = g.textWidth("NX", 15 * k, true), sx0 = cx - (tq + 8 * k + tn) / 2;
                g.text("QUAGMIRE 3", sx0, y0 + 16 * k, 26 * k, rgb(0x9B2257), true); g.text("NX", sx0 + tq + 8 * k, y0 + 26 * k, 15 * k, rgb(0x9B2257), true); }
         float y = y0 + head;
         for (int i = 0; i < n; i++) {
             if (page == 2) { g.text(ctl[i].first, x0 + 26 * k, y, 17 * k, rgb(0x202020), true); g.text(ctl[i].second, x0 + 26 * k + 230 * k, y, 17 * k, rgb(0x202020)); }
-            else if (page == 1) {                                   // two columns of checkpoints
+            else if (grid) {                                        // columns of checkpoints (or lessons)
                 int c = i / 10, r = i % 10; float cw = (w - 20 * k) / cols, xx = x0 + 10 * k + c * cw, yy = y0 + head + r * rowH;
                 bool sel = i == lvlSel;
                 if (sel) g.rect(xx, yy - 4 * k, cw, rowH - 2 * k, rgb(0xA33B68));
@@ -1251,7 +1309,7 @@ struct App {
             }
             y += rowH;
         }
-        const char* hint = page == 2 ? "A / B / -: back" : page == 1 ? "D-pad: choose    A: play    B / -: back" : "D-pad: choose    A: select    B / -: back";
+        const char* hint = page == 2 ? "A / B / -: back" : grid ? "D-pad: choose    A: play    B / -: back" : "D-pad: choose    A: select    B / -: back";
         float hw = g.textWidth(hint, 14 * k); g.text(hint, cx - hw / 2, y0 + h - 28 * k, 14 * k, rgb(0x505050));
         float bw = g.textWidth(kBuild, 11 * k); g.text(kBuild, x0 + w - bw - 8 * k, y0 + 5 * k, 11 * k, rgb(0x707070));
     }
@@ -1375,7 +1433,7 @@ struct App {
     // outer line in the set's colour. (Chicago isn't ours to ship, so the nearest of our fonts stands in for it.)
     void drawLevelBox(float ox = 0, float oy = 0) {               // (ox, oy: moved, for the Switch's wider picture)
         int n = cur + 1;                                            // (Sammy stops counting at 100; Quagmire 3 has one more)
-        std::string txt = "Level " + std::to_string(n) + "  " + L.name;
+        std::string txt = std::string(training ? "Training " : "Level ") + std::to_string(n) + "  " + L.name;
         if (L.survival) txt = "Wave " + std::to_string(std::max(1, sam.wave)) + "    Score " + std::to_string(sam.score);   // (Ninja El)
         const float size = 12; float w = g.textWidth(txt, size, true);
         int right = (int)std::ceil(w) + 13;
@@ -1418,6 +1476,10 @@ struct App {
         for (auto& p : L.pads) look.pad(L, p);
         for (size_t i = 0; i < L.items.size(); i++) if (!playing || (i < sam.itemsLeft.size() && sam.itemsLeft[i])) look.item(L.items[i]);
         if (playing) { for (auto& f : sam.foes) look.foeBack(f); look.drops(sam); for (auto& f : sam.foes) look.foe(f); look.sammy(sam); look.arm(sam); look.rocks(sam);
+            if ((sam.sniper || sam.scope) && !sam.dead && sam.health > 0 && sam.ninjaT == 0 && sam.ammo > 0 && (sam.st == 12 || sam.st == 13 || sam.st == 14) && !sam.won) {
+                static float lx[400], ly[400]; int n = rockPath(L, sam, lx, ly, 400); look.laser(lx, ly, n, sam.sniper); }   // (only while his arm is up to throw: the sniper's laser, the scope's line)
+            if (sam.sniper && !sam.dead && sam.health > 0 && sam.ninjaT == 0 && (sam.st == 12 || sam.st == 13 || sam.st == 14) && !sam.won) {   // (Quagmire 3: the sniper's barrel on his arm)
+                float hx, hy, ux, uy; sniperBarrel(sam, hx, hy, ux, uy); look.barrel(hx, hy, ux, uy, kBarrelLen); }
                        for (auto& t : sam.twins) {      // the red twins and blue hunters
                            look.tint(t.flashT > 0 && (t.flashT / 2) % 2 == 0 ? 3 : t.twinKind == 2 ? 4 : t.twinKind == 1 ? 2 : 1);
                            Uint8 a = 255;                                // (the white twin: a slow, faint flicker)
@@ -1476,6 +1538,10 @@ struct App {
             auto box = [&](float l, float tt, float r2, float b2, bool on, bool ho) { if (on || ho) g.frame(sx(l) - 3, sy(tt) - 3, (r2 - l) * fs_ + 6, (b2 - tt) * fs_ + 6, on ? C_SEL : (tool == T_ERASE ? C_RED : C_YELLOW), 2); };
             for (int i = 0; i < (int)L.walls.size(); i++) { auto& d = L.walls[i]; box(d.x, d.top, d.x + 8, d.bot, sel.k == Sel::WALL && sel.i == i, hov.k == Sel::WALL && hov.i == i); }
             for (int i = 0; i < (int)L.bars.size(); i++) { auto& b = L.bars[i]; box(b.l, b.y, b.r, b.y + 3, sel.k == Sel::BAR && sel.i == i, hov.k == Sel::BAR && hov.i == i); }
+            for (auto& sg : L.signs) if (sg.isMessage()) {                 // (Quagmire 3) message signs: unseen in the game; here a speech box (and type 5's spot)
+                if (sg.type == 5) { const float zx = sg.x + 4; g.frame(sx(zx - kMsgZoneW), sy(sg.y - kMsgZoneH), 2 * kMsgZoneW * fs_, kMsgZoneH * fs_, rgb(0xf4f1e4, 120), 1); }
+                g.roundRect(sx(sg.x - 3), sy(sg.y - 47), 14 * fs_, 13 * fs_, 3, rgb(0xf4f1e4, 235)); g.frame(sx(sg.x - 3), sy(sg.y - 47), 14 * fs_, 13 * fs_, rgb(0x000000), 1);
+                const char* mk = sg.type == 4 ? "i" : "!"; float tw = g.textWidth(mk, 10 * fs_, true); g.text(mk, sx(sg.x + 4) - tw / 2, sy(sg.y - 46), 10 * fs_, rgb(0x101010), true); }
             for (int i = 0; i < (int)L.signs.size(); i++) { auto& sg = L.signs[i]; box(sg.x, sg.y - 44, sg.x + 8, sg.y - 35, sel.k == Sel::SIGN && sel.i == i, hov.k == Sel::SIGN && hov.i == i); }
             if (L.lock.on) { QR a = lockButton(L.lock, 0), b2 = lockButton(L.lock, (int)L.lock.colours.size() - 1); box(a.l, a.t, b2.r, b2.b, sel.k == Sel::LOCK, hov.k == Sel::LOCK);
                 if (sel.k == Sel::LOCK) { Col c = C_CYAN; c.a = 200; float lx = (a.l + b2.r) / 2.0f, ly = a.b;
@@ -1599,7 +1665,7 @@ struct App {
                 bool on = kItemPalette[i] == itemType, hov = mx >= cx && my >= cy && mx < cx + cw && my < cy + ch;
                 g.roundRect(cx, cy, cw, ch, 5, on ? rgb(0x2c3242) : hov ? rgb(0x232733) : rgb(0x1d2029));
                 if (on) g.frame(cx, cy, cw, ch, C_YELLOW);
-                static const char* kShort[kItemPaletteN] = {"+60", "full", "life", "5000", "-45", "deadly", "half pts", "0 pts", "ammo 5", "ammo 3", "fuel", "invinc.", "scroll", "key"};
+                static const char* kShort[kItemPaletteN] = {"+60", "full", "life", "5000", "-45", "deadly", "half pts", "0 pts", "ammo 5", "ammo 3", "fuel", "invinc.", "scroll", "key", "sniper", "scope"};
                 static_assert(sizeof kShort / sizeof kShort[0] == kItemPaletteN, "a label for every item in the palette");
                 look.itemIcon(kItemPalette[i], cx + 3, cy + 3, cw - 6, ch - 20);
                 float tw = g.textWidth(kShort[i], 10); g.text(kShort[i], cx + (cw - tw) / 2, cy + ch - 15, 10, i < 4 ? C_GOAL : i < 8 ? C_RED : C_MUTED);
@@ -1676,7 +1742,10 @@ struct App {
         if (sel.k == Sel::SIGN) { const Sign& sg = L.signs[sel.i];
             g.text("SELECTED SIGN", x, y, 11, C_MUTED, true); y += 18;
             g.textWrap(sg.text, x, y, w, 13, C_TEXT); y += 38;
-            g.text("R: edit the message    9 / 0: colour", x, y, 12, C_MUTED); y += 24; }
+            if (sg.type == 4) { g.textWrap("Intro message: unseen; opens by itself once Sammy has beamed in and can move (once a visit)", x, y, w, 12, C_YELLOW); y += 34; }
+            else if (sg.type == 5) { g.textWrap("Message at this spot: unseen; opens when Sammy comes to the box around it (once a visit)", x, y, w, 12, C_YELLOW); y += 34; }
+            g.textWrap("Words in [ ] become each control: [move] [jump] [throw] [aim] [power] [action] [up] [down] [rotor] [sniperaim] [pause]", x, y, w, 11, C_MUTED); y += 32;
+            g.text("R: edit the message    9 / 0: colour, or message", x, y, 12, C_MUTED); y += 24; }
         if (sel.k == Sel::ACID) { char b[128];
             g.text("RISING ACID", x, y, 11, C_MUTED, true); y += 18;
             snprintf(b, sizeof b, "Starts rising after %d s   (9 / 0)", L.acid.delay); g.text(b, x, y, 12, C_TEXT); y += 18;
@@ -1760,7 +1829,12 @@ struct App {
     }
     // a sign's words, with [rotor], [action] and [up] put in as this machine's buttons (the Switch has its own layout)
     std::string signWords(std::string t) const {
-        const char* sub[][3] = {{"[rotor]", "L3 (press the left stick)", "Q"}, {"[action]", "X", "Q"}, {"[up]", "Up", "W"}};
+        const char* sub[][3] = {{"[rotor]", "L3 (press the left stick)", "Q"}, {"[action]", "X", "Q"}, {"[up]", "Up", "W"},
+            // (Quagmire 3: for the training levels' messages: each control as the Switch and the Mac have it)
+            {"[move]", "the left stick (or the d-pad)", "A and D"}, {"[left]", "left", "A"}, {"[right]", "right", "D"}, {"[down]", "down", "S"},
+            {"[jump]", "A", "Space"}, {"[throw]", "ZR", "a click"}, {"[aim]", "the right stick (up and down)", "the mouse"},
+            {"[power]", "the right stick (left and right)", "a controller's right stick (left and right)"},
+            {"[sniperaim]", "the right stick", "the mouse"}, {"[pause]", "+", "Esc"}, {"[menu]", "-", "Esc"}};
         for (auto& r : sub) for (size_t p; (p = t.find(r[0])) != std::string::npos;) t.replace(p, std::strlen(r[0]), switchUI ? r[1] : r[2]);
         return t;
     }
@@ -1786,11 +1860,15 @@ struct App {
         }
         if (playing && sam.signNow >= 0 && sam.signNow < (int)L.signs.size()) {   // a sign's message (the game waits)
             std::string tx = signWords(L.signs[sam.signNow].text); for (auto& c : tx) if (c == '|') c = '\n';
-            float w = std::min(460.0f, kLevelW * fs_ - 40), x0 = fx + (kLevelW * fs_ - w) / 2, y0 = fy + kLevelH * fs_ * 0.28f;
+            float w = std::min(460.0f, kLevelW * fs_ - 40), x0 = fx + (kLevelW * fs_ - w) / 2, y0 = fy + kLevelH * fs_ * (L.signs[sam.signNow].isMessage() ? 0.07f : 0.28f);   // (a message: high up, clear of the play)
             std::vector<std::string> lines; { std::string cur; for (char c : tx) { if (c == '\n') { lines.push_back(cur); cur.clear(); } else cur += c; } lines.push_back(cur); }
             float h = 64; for (auto& ln : lines) h += 20 * std::max(1.0f, std::ceil(g.textWidth(ln, 15) / (w - 32)));
             g.roundRect(x0, y0, w, h, 8, rgb(0xf4f1e4, 245)); g.frame(x0, y0, w, h, rgb(0x000000), 2);
             float y = y0 + 16; for (auto& ln : lines) { g.textWrap(ln, x0 + 16, y, w - 32, 15, rgb(0x101010)); y += 20 * std::max(1.0f, std::ceil(g.textWidth(ln, 15) / (w - 32))); }
+            if (L.signs[sam.signNow].isMessage()) {                       // (Quagmire 3: a message: a press goes on only after a moment)
+                if (msgHold >= kMsgHold) g.text(switchUI ? "Press any button to go on" : "Press any key or click to go on", x0 + 16, y0 + h - 26, 12, rgb(0x606060));
+                else { float bw = (w - 32) * msgHold / (float)kMsgHold; g.rect(x0 + 16, y0 + h - 20, bw, 3, rgb(0xb0a890)); }
+            } else
             g.text(switchUI ? "Press A to go on" : "Press any key or click to go on", x0 + 16, y0 + h - 26, 12, rgb(0x606060));
         }
     }
@@ -1939,7 +2017,8 @@ struct App {
         if (switchUI) {
             nxLoadSettings(); nxLoadHi();
             for (int i = 0; i < kCampaignCount; i++) campFiles.push_back(fs::path(std::string("campaign:") + kCampaign[i].name));   // (inside the program)
-            nxLoadProgress(); nxMakeTitle();
+            for (int i = 0; i < kTrainingCount; i++) trainFiles.push_back(fs::path(std::string("campaign:") + kTraining[i].name));   // (Quagmire 3: training, 900 up)
+            nxLoadProgress(); nxLoadTraining(); nxMakeTitle();
         }
         if (switchUI) { for (int i = 0; i < SDL_NumJoysticks() && !joy; i++) joy = SDL_JoystickOpen(i); }   // (the Switch: raw Joy-Con buttons)
         else for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) { pad = SDL_GameControllerOpen(i); break; }
@@ -1980,7 +2059,7 @@ struct App {
                 }
             }
             if (switchUI) { switchPoll(); fadeA = std::max(0, fadeA - 17); }   // (screen changes come in from black over a quarter second)
-            if (std::fabs(padStickY) > 0.25f && playing) { if (!padAiming) { padAim = (float)aimNow(); padAiming = true; } padAim = std::max(2.0f, std::min((float)kAimBands, padAim + padStickY * 0.25f)); }
+            if (std::fabs(padStickY) > 0.25f && playing && !sam.sniper) { if (!padAiming) { padAim = (float)aimNow(); padAiming = true; } padAim = std::max(2.0f, std::min((float)kAimBands, padAim + padStickY * 0.25f)); }
             if (scripted) { runScript(); if (playing) stepPlay(); if (quit) break; continue; }   // one game step per script frame, no drawing
             Uint64 now = SDL_GetPerformanceCounter(); double dt = (double)(now - last) / freq; last = now;
             if (dt > 0 && dt < 0.1) avgDt = avgDt * 0.95 + dt * 0.05;      // how often the screen is actually refreshing

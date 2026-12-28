@@ -71,7 +71,7 @@ struct Floor {
 // items: the boost (Quagmire 3's, with momentum on) and Sammy's own items. A Sammy item's number is its type in
 // Sammy (CODE 6 $3E54: what picking it up does); the fuel can is Sammy's 12. p is the middle of its picture.
 enum ItemType { ITEM_BOOST, ITEM_FUEL, ITEM_HEALTH, ITEM_POISON, ITEM_AMMO5, ITEM_AMMO3, ITEM_FULLHEALTH, ITEM_LIFE, ITEM_POINTS,
-                ITEM_DEADLY, ITEM_HALFSCORE, ITEM_ZEROSCORE, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY, ITEM_TYPES };   // (the key: Quagmire 3's own)
+                ITEM_DEADLY, ITEM_HALFSCORE, ITEM_ZEROSCORE, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY, ITEM_SNIPER, ITEM_SCOPE, ITEM_TYPES };   // (the sniper and the scope too)   // (the key: Quagmire 3's own)
 struct Item { int type = ITEM_BOOST; Vec2 p; };
 int sammyItemNo(int type);                  // Sammy's number for an item type (1-13), 0 for the boost
 const char* itemLabel(int type);            // for the editor
@@ -108,7 +108,11 @@ struct Bar { float l = 0, r = 0, y = 0; };
 constexpr int kMaxBars = 6;
 // a sign: Q next to it shows its message (Sammy's info terminals); it hangs 44 px above the floor at y
 struct Sign { float x = 0, y = 0; int type = 1; std::string text;
-    bool isReset() const { return text == "[reset]"; } };   // (Quagmire 3) a sign whose text is [reset]: the item reset button
+    bool isReset() const { return text == "[reset]"; }
+    // (Quagmire 3) types 4 and 5: unseen message signs. 4 opens once Sammy has beamed in and can move; 5 when he comes to
+    // its spot (kMsgZone round it). Each opens once a visit to the level; for kMsgHold frames a press doesn't close it
+    bool isMessage() const { return type == 4 || type == 5; } };
+constexpr int kMsgHold = 90;                       // (1.5 s at 60 frames a second)   // (Quagmire 3) a sign whose text is [reset]: the item reset button
 constexpr int kMaxSigns = 5;
 // the code lock (Sammy has at most one a level): a row of coloured buttons over a floor. Pressing them (Q) in the right
 // order - a code of 'len' presses, each one of the first 'kinds' buttons, drawn at random each time the level starts -
@@ -160,6 +164,7 @@ struct Input {
     bool left = false, right = false, up = false, down = false, jumpPressed = false, rotorPressed = false;
     bool firePressed = false; int aim = 9;
     float power = 0;
+    bool snAim = false; float snAng = 0;   // (Quagmire 3) with the sniper rifle: the shot's direction, any angle (radians; x right, y down)
     bool hatHeld = false, hatPressed = false;   // (Quagmire 3, the Switch's L3) the rotor's own button: unfold / fold, nothing else
     bool qNoRotor = false;                     // (the Switch) Q (X) does everything but the rotor, which has its own button             // (Quagmire 3, the Switch's right stick across) -1..1: a rock thrown now goes up to 35% slower..faster
     bool jumpHeld = false, fireHeld = false, rotorHeld = false;   // held down now (Sammy polls the keys every tick)   // aim band 1..17 as in Sammy: 9 = level, 1 = straight up, 17 = straight down
@@ -172,7 +177,9 @@ constexpr int kThrowDelay = 10;          // frames from pressing fire to the roc
 inline int aimBandFromY(float y) { int b = (int)std::floor((y - 174) / 28) + kAimLevel; return b < 1 ? 1 : b > kAimBands ? kAimBands : b; }
 constexpr int kSndIfQuiet = 1 << 17;   // a sound that plays only if neither voice is playing anything
 constexpr int kSndIfNoPri3 = 1 << 16;  // a sound (in Sammy::sounds) that plays only if neither voice is playing a priority-3 sound
-struct Shot { float x, y; int dx, dy, age; int st = 0; QR r{}, fr{}; bool on = true; };   // a rock: centre, move per step (Sammy's aim), steps since thrown;
+struct Shot { float x, y; int dx, dy, age; int st = 0; QR r{}, fr{}; bool on = true; bool straight = false;
+              bool precise = false; float fx = 0, fy = 0, fdx = 0, fdy = 0; };   // (straight: the sniper's; precise: at any angle, its
+                                                                       //  centre fx, fy moving fdx, fdy a step, the box following)   // (straight: the sniper's)   // a rock: centre, move per step (Sammy's aim), steps since thrown;
                                                                        // st 1000-1003: breaking up (box r, picture fr)
 
 struct Sammy {
@@ -221,6 +228,9 @@ struct Sammy {
     float shotPower = 0;                 // (Quagmire 3) Input::power, as it is this tick
     float mult = 1, fracX = 0;             // Quagmire 3's speed (a multiple of Sammy's 4 px a tick)
     bool kUp = false, kLeft = false, kRight = false, kDown = false, qJump = false, qFire = false, qRotor = false, qHat = false;
+    float snAng = 0; bool snSet = false;    // (Quagmire 3) the sniper's aim, any angle, once set
+    bool sniper = false, scope = false;      // (Quagmire 3) the sniper rifle (straight, long shots, a laser sight) and the scope (the
+                                             // red line of a shot's path), held until the next level
     bool lockFresh = false;                  // (Quagmire 3) the code lock's code drawn again at random (lockRandom) for this go
     int jumpQ = 0;                           // (Quagmire 3) a jump tap he couldn't act on yet (braking, turning, setting off): ticks it waits
     int barLock = 0; bool barFresh = true;   // (Quagmire 3) ticks left that he holds on to a caught bar; keys let go since
@@ -307,7 +317,11 @@ void liftTick(Sammy& s);
 void lockTick(Sammy& s);                                                       // sammy.cpp: the code lock's buttons (CODE 3 $0286)
 bool sammyTrap(Sammy& s, int floor, QR r);                                     // a trapdoor there? (opens it)                                                       // sammy.cpp: the lifts move and carry him (CODE 3 $19BC)
 QR dropBox(int type, float x, float y);
-Shot newRock(const Sammy& s);                                                  // a thrown rock, before its first step
+Shot newRock(const Sammy& s);
+constexpr float kBarrelLen = 9.0f;                                   // (Quagmire 3) the sniper's barrel, hand to muzzle
+void sniperBarrel(const Sammy& s, float& hx, float& hy, float& dx, float& dy);
+Shot aimedRock(const Sammy& s);                                                // the rock as it leaves his hand: shot power, and the sniper's
+int rockPath(const Level& L, const Sammy& s, float* xs, float* ys, int maxN);   // (Quagmire 3) where the next rock would go: its points                                                  // a thrown rock, before its first step
 void rocksMove(const Level& L, Sammy& s);
 void rockStep(const Level& L, Sammy& s, Shot& sh, bool& gone);           // one rock, one step
 void rockStep2(const Level& L, Sammy& s, Shot& sh, bool& gone, bool& done);                                     // CODE 3 $1EF2: all the rocks, one step

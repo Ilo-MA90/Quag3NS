@@ -14,6 +14,9 @@ struct Look {
     SDL_Texture* charTex[3][kTexMax] = {};               // (Quagmire 3) the robot, arm and lives icon for each character: 0 Sammy
                                                          // 2026 (ours), 1 Sammy as he was, 2 Hum-Bot (the first Quagmire's)
     int character = 0; void setCharacter(int c);
+    void laser(const float* xs, const float* ys, int n, bool solid);
+    void barrel(float x, float y, float dx, float dy, float len);  // (Quagmire 3) the sniper's barrel, out from his hand
+    Uint32 frameNo = 0;                                  // frames drawn (begin() counts them): the laser's movement   // (Quagmire 3) the sniper's laser (solid) or the scope's dotted path
     SDL_Texture* origTex[kTexMax] = {};                  // (Quagmire 3) Sammy's sheets in his old colours (his are re-coloured), for the red twin
     bool origOn = false;                 // (Quagmire 3) and pale white, for the white twin
     bool blueOn = false; bool whiteOn = false;           // (the copies are swapped in while it's drawn)

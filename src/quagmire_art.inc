@@ -1144,6 +1144,8 @@ static const unsigned char kQuagArt_angel[12735] = {
 
 
 
+
+
 // (tile sets begin) Quagmire 3's own platform looks, made by tools/make_tile_sets.py from Sammy's five
 // Rust
 static const unsigned char kQuagArt_tiles6[6820] = {
@@ -4066,6 +4068,20 @@ static const unsigned char kQuagArt_tiles19[8760] = {
   1,0,0,0,255,1,63,66,68,255,3,0,0,0,255,4,255,255,255,0,4,0,0,0,255,66,255,255,255,0,1,0,0,0,255,18,255,255,255,0,
   1,0,0,0,255,12,255,255,255,0,1,0,0,0,255,7,255,255,255,0,1,0,0,0,255,8,255,255,255,0,1,0,0,0,255,61,255,255,255,0,
 };
+// the sniper rifle
+static const unsigned char kQuagArt_sniper[135] = {
+  6,0,0,0,0,5,8,8,10,255,11,0,0,0,0,1,8,8,10,255,1,210,212,220,255,3,140,140,148,255,1,70,70,78,255,1,8,8,10,255,
+  5,0,0,0,0,18,8,8,10,255,7,70,70,78,255,8,210,212,220,255,2,8,8,10,255,1,176,118,16,255,1,70,70,78,255,3,176,118,16,255,
+  1,70,70,78,255,11,8,8,10,255,4,176,118,16,255,1,8,8,10,255,1,0,0,0,0,2,8,8,10,255,8,0,0,0,0,5,8,8,10,255,
+  3,0,0,0,0,1,8,8,10,255,8,0,0,0,0,
+};
+// the scope
+static const unsigned char kQuagArt_scope[155] = {
+  3,0,0,0,0,3,8,8,10,255,11,0,0,0,0,1,8,8,10,255,1,210,212,220,255,1,140,140,148,255,1,70,70,78,255,1,8,8,10,255,
+  3,0,0,0,0,4,8,8,10,255,1,0,0,0,0,11,8,8,10,255,2,210,212,220,255,1,140,140,148,255,2,8,8,10,255,9,210,212,220,255,
+  1,8,8,10,255,3,140,140,148,255,1,214,30,30,255,1,8,8,10,255,9,70,70,78,255,1,8,8,10,255,3,70,70,78,255,1,214,30,30,255,
+  11,8,8,10,255,1,140,140,148,255,2,70,70,78,255,1,8,8,10,255,10,0,0,0,0,4,8,8,10,255,1,0,0,0,0,
+};
 // the key
 static const unsigned char kQuagArt_key[245] = {
   1,0,0,0,0,4,8,8,10,255,8,0,0,0,0,1,8,8,10,255,1,255,206,40,255,1,255,246,160,255,2,255,206,40,255,1,8,8,10,255,
@@ -6726,6 +6742,8 @@ static const ArtSheet kQuagArtSheets[] = { {"crusher", 17, 27, kQuagArt_crusher,
     {"tiles17", 118, 39, kQuagArt_tiles17, 8960u},
     {"tiles18", 118, 39, kQuagArt_tiles18, 9520u},
     {"tiles19", 118, 39, kQuagArt_tiles19, 8760u},
+    {"sniper", 17, 7, kQuagArt_sniper, 135u},
+    {"scope", 15, 7, kQuagArt_scope, 155u},
     {"key", 13, 7, kQuagArt_key, 245u},
     {"padlock", 9, 12, kQuagArt_padlock, 245u},
     {"hub", 13, 13, kQuagArt_hub, 495u},
@@ -6733,4 +6751,4 @@ static const ArtSheet kQuagArtSheets[] = { {"crusher", 17, 27, kQuagArt_crusher,
     {"ninjag", 160, 80, kQuagArt_ninjag, 18845u},
     {"hbot", 397, 138, kQuagArt_hbot, 82340u},
     {"hbicon", 25, 32, kQuagArt_hbicon, 1410u} };
-static const int kQuagArtCount = 27;
+static const int kQuagArtCount = 29;

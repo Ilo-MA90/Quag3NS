@@ -40,12 +40,12 @@ static std::string num(float v) {
     return b;
 }
 static const char* kItemNames[ITEM_TYPES] = {"boost", "fuel", "health", "poison", "ammo5", "ammo3", "fullhealth", "life", "points",
-                                             "deadly", "halfscore", "zeroscore", "invincible", "scroll", "key"};
-static const int kItemNo[ITEM_TYPES] = {0, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 0, 0};
+                                             "deadly", "halfscore", "zeroscore", "invincible", "scroll", "key", "sniper", "scope"};
+static const int kItemNo[ITEM_TYPES] = {0, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 0, 0, 0, 0};
 int sammyItemNo(int type) { return type >= 0 && type < ITEM_TYPES ? kItemNo[type] : 0; }
 const char* itemLabel(int type) {
     static const char* n[ITEM_TYPES] = {"Boost", "Fuel can", "Potion: health +60", "Potion: health -45", "Ammo +5", "Ammo +3", "Potion: full health",
-                                        "Potion: extra life", "Potion: 5000 points", "Potion: deadly", "Potion: halves score", "Potion: score to 0", "Invincibility", "Ninja scroll", "Key"};
+                                        "Potion: extra life", "Potion: 5000 points", "Potion: deadly", "Potion: halves score", "Potion: score to 0", "Invincibility", "Ninja scroll", "Key", "Sniper rifle", "Scope"};
     return type >= 0 && type < ITEM_TYPES ? n[type] : "";
 }
 const char* itemAbout(int type) {
@@ -56,6 +56,8 @@ const char* itemAbout(int type) {
     case ITEM_BOOST: return "top speed for a few seconds (momentum on)";
     case ITEM_SCROLL: return "Quagmire 3's own: he is the ninja for 30 seconds (comes back if he dies)";
     case ITEM_KEY: return "Quagmire 3's own: opens a locked wall (rolling into it); shown on the status bar while he has it";
+    case ITEM_SNIPER: return "Quagmire 3's own: his rocks fly straight and far, with a laser sight, until the next level";
+    case ITEM_SCOPE: return "Quagmire 3's own: a red line shows where his rock will go, until the next level";
     default: return sammyItemNo(type) <= 8 ? "a good potion: it looks like the other good ones, as in Sammy" : "a bad potion: it looks like the other bad ones, as in Sammy";
     }
 }
@@ -368,7 +370,8 @@ void levelObjects(const Level& L, Sammy& s) {
         s.trapX[i].push_back(x); s.trapY[i].push_back(std::round(y)); s.trapOpen[i].push_back(false);
     }
     s.signs.clear(); s.signFloor.clear();
-    for (size_t i = 0; i < L.signs.size() && i < (size_t)kMaxSigns; i++) { s.signs.push_back(signBox(L.signs[i])); s.signFloor.push_back(floorBelowAt(L, L.signs[i].x + 4, L.signs[i].y, 8)); }
+    for (size_t i = 0; i < L.signs.size() && i < (size_t)kMaxSigns; i++) { s.signs.push_back(L.signs[i].isMessage() ? mkRect(-9999, -9999, -9998, -9998) : signBox(L.signs[i]));   // (Quagmire 3: a message sign can't be read with X: it opens by itself)
+        s.signFloor.push_back(floorBelowAt(L, L.signs[i].x + 4, L.signs[i].y, 8)); }
     s.lockOn = false; s.lockBtns.clear(); s.lockCode.clear(); s.lockIn.clear(); s.lockLook.clear(); s.lockT = 0; s.lockLift = s.lockWall = -1;
     if (L.lock.on && !L.lock.colours.empty()) {
         s.lockOn = true; s.lockFloor = floorBelowAt(L, L.lock.x + 5, L.lock.y, 8);
@@ -384,6 +387,8 @@ void levelObjects(const Level& L, Sammy& s) {
 
 static void rotorOff(Sammy& s);
 static void throwRock(Sammy& s);
+static void preciseStep(Shot& sh, int& ddx, int& ddy);
+static bool sectQ(const QR& a, const QR& b) { return std::max(a.l, b.l) < std::min(a.r, b.r) && std::max(a.t, b.t) < std::min(a.b, b.b); }
 #include "hunter.inc"                                              // the blue hunter's brain
 int gPlayL = 0, gPlayR = kLevelW;
 static int gAmmoMax = 20;                                              // (Params::ammoMax, for the pick-ups)
@@ -638,6 +643,55 @@ Shot newRock(const Sammy& s) {
     sh.r = mkRect(l, t, l + 4, t + 4); sh.fr = mkRect(0, 0, 4, 4);
     return sh;
 }
+// (Quagmire 3) the sniper's barrel: from the hand in his aiming picture (one for each group of aims, facing right;
+// mirrored facing left), the way he aims, kBarrelLen px long. Its rock leaves from the muzzle.
+void sniperBarrel(const Sammy& s, float& hx, float& hy, float& dx, float& dy) {
+    static const float kHand[5][2] = {{5.5f, 3.0f}, {13.0f, 9.5f}, {16.0f, 15.5f}, {14.0f, 21.0f}, {5.5f, 25.0f}};
+    const int b = std::max(1, std::min(kAimBands, s.aim)), g = b <= 3 ? 0 : b <= 7 ? 1 : b <= 11 ? 2 : b <= 14 ? 3 : 4;
+    hx = s.face == 1 ? s.r.l + kHand[g][0] : s.r.r - kHand[g][0]; hy = s.r.t + kHand[g][1];
+    if (s.snSet) { dx = std::cos(s.snAng); dy = std::sin(s.snAng); }
+    else { dx = (float)(kRockDx[b] * (s.face ? 1 : -1)); dy = (float)kRockDy[b]; float m = std::sqrt(dx * dx + dy * dy); if (m > 0) { dx /= m; dy /= m; } }
+}
+Shot aimedRock(const Sammy& s) {
+    Shot t = newRock(s);
+    if (s.shotPower != 0) {                                          // (Quagmire 3, as in the Quagmire ports) shot power, at the moment it leaves
+        float f = 1.0f + 0.35f * std::max(-1.0f, std::min(1.0f, s.shotPower));
+        t.dx = (int)std::lround(t.dx * f); t.dy = (int)std::lround(t.dy * f); }
+    if (s.sniper) { t.straight = true; t.dx = (int)std::lround(t.dx * 1.5f); t.dy = (int)std::lround(t.dy * 1.5f); }   // (Quagmire 3: the sniper's: straight, half as fast again)
+    if (s.sniper) {                                                  // (and from the muzzle, at the exact angle he aims, any way round)
+        float hx, hy, ux, uy; sniperBarrel(s, hx, hy, ux, uy);
+        const float mx = hx + ux * kBarrelLen, my = hy + uy * kBarrelLen; const int l = (int)std::lround(mx) - 2, tp = (int)std::lround(my) - 2;
+        t.r = mkRect(l, tp, l + 4, tp + 4); t.x = l + 2.0f; t.y = tp + 2.0f;
+        t.precise = true; t.fx = l + 2.0f; t.fy = tp + 2.0f; t.fdx = 12.0f * ux; t.fdy = 12.0f * uy;
+        t.dx = (int)std::lround(t.fdx); t.dy = (int)std::lround(t.fdy);
+    }
+    return t;
+}
+// (Quagmire 3) the next rock's path, for the scope's red line and the sniper's laser: its centre each step, until it would
+// leave the play area or break on a pillar or a solid floor, or meet an enemy (nothing is changed)
+int rockPath(const Level& L, const Sammy& s, float* xs, float* ys, int maxN) {
+    Shot sh = aimedRock(s); int n = 0;
+    if (maxN > 0) { xs[0] = (sh.r.l + sh.r.r) / 2.0f; ys[0] = (sh.r.t + sh.r.b) / 2.0f; n = 1; }   // (from his hand)
+    for (int step = 0; step < 400 && n < maxN; step++) {
+        int ddx = sh.dx, dy = sh.dy + (sh.straight ? 0 : (2 * sh.age + 5) / 10);
+        if (sh.precise) preciseStep(sh, ddx, dy);
+        sh.r.l += ddx; sh.r.r += ddx; sh.r.t += dy; sh.r.b += dy; sh.age++;
+        xs[n] = (sh.r.l + sh.r.r) / 2.0f; ys[n] = (sh.r.t + sh.r.b) / 2.0f; n++;
+        if (sh.r.l > gPlayR || sh.r.r < gPlayL || sh.r.t > kLevelH || sh.r.b < -200) break;
+        bool hit = false;
+        for (auto& w : s.walls) if (w.on && w.style && sectQ(sh.r, mkRect(w.x - 2, w.top, w.x + 9, w.bot))) hit = true;
+        for (const Floor& F : L.floors) {
+            if (F.style == 1 || F.pts.size() < 2) continue;
+            float fl = F.pts[0].x, fr = fl; for (auto& p : F.pts) { fl = std::min(fl, p.x); fr = std::max(fr, p.x); }
+            int l = (int)std::lround(fl), r = (int)std::lround(fr); float yy;
+            if (!(sh.r.r > l && sh.r.l < r) || !floorYAt(F, std::max(fl, std::min(fr, (sh.r.l + sh.r.r) / 2.0f)), yy)) continue;
+            int y = (int)std::lround(yy); if (sectQ(sh.r, mkRect(l, y, r, y + 8))) hit = true;
+        }
+        for (const Foe& f : s.foes) if (f.on && !f.gone && sectQ(sh.r, f.r)) hit = true;
+        if (hit) break;
+    }
+    return n;
+}
 static void throwRock(Sammy& s) {
     s.ammo--;
     for (auto& sh : s.shots) if (!sh.on) { sh = s.thrown; s.events |= EV_FIRE; return; }   // the first empty slot (CODE 2 $755E)
@@ -646,16 +700,21 @@ static void throwRock(Sammy& s) {
     s.shots.push_back(s.thrown);
 }
 // one step of a rock (CODE 3 $1EF2): across by dx, down by dy plus round(age / 5); false once it is off the screen
+// (Quagmire 3) the sniper's rock at any angle: its centre moves in fractions, its box by whole pixels after it
+static void preciseStep(Shot& sh, int& ddx, int& ddy) {
+    float nx = sh.fx + sh.fdx, ny = sh.fy + sh.fdy;
+    ddx = (int)std::lround(nx) - (int)std::lround(sh.fx); ddy = (int)std::lround(ny) - (int)std::lround(sh.fy); sh.fx = nx; sh.fy = ny;
+}
 bool moveRock(Shot& sh) {
-    int dy = sh.dy + (2 * sh.age + 5) / 10;
-    sh.x += sh.dx; sh.y += dy; sh.age++; sh.r.l += sh.dx; sh.r.r += sh.dx; sh.r.t += dy; sh.r.b += dy;
+    int ddx = sh.dx, dy = sh.dy + (sh.straight ? 0 : (2 * sh.age + 5) / 10);
+    if (sh.precise) preciseStep(sh, ddx, dy);
+    sh.x += ddx; sh.y += dy; sh.age++; sh.r.l += ddx; sh.r.r += ddx; sh.r.t += dy; sh.r.b += dy;
     QR rr = mkRect((int)sh.x - 2, (int)sh.y - 2, (int)sh.x + 2, (int)sh.y + 2);
     return !(rr.l > gPlayR || rr.r < gPlayL || rr.t > kLevelH || rr.b < 0);
 }
 
 // CODE 3 $1EF2: each rock (one coming down, after 10 moves, on Sammy kills him - not while he is invincible); moves;
 // breaks up on a pillar or a solid floor (opening a trapdoor it touches instead), 4 pictures; gone off the screen
-static bool sectQ(const QR& a, const QR& b) { return std::max(a.l, b.l) < std::min(a.r, b.r) && std::max(a.t, b.t) < std::min(a.b, b.b); }
 // phase 2 of a rock's step: pillars and solid floors break it up; it counts a move; off the screen it's gone
 static void rockHits(const Level& L, Sammy& s, Shot& sh, bool& gone) {
     auto breakUp = [&]() { sh.st = 1000; s.sounds.push_back(405); sh.fr = mkRect(38, 46, 45, 51); sh.r = mkRect(sh.r.l - 2, sh.r.t - 1, sh.r.r + 1, sh.r.b); };
@@ -684,8 +743,9 @@ void rockStep2(const Level& L, Sammy& s, Shot& sh, bool& gone, bool& done) {
     gone = done = false;
     QR me = mkRect(s.r.l + 4, s.r.t, s.r.r - 4, s.r.b);
     if (sectQ(me, sh.r) && sh.age > 10 && s.st != 0x37 && s.st != 1 && !s.invinc) s.health = 0;
-    int dy = sh.dy + (2 * sh.age + 5) / 10;
-    sh.r.l += sh.dx; sh.r.r += sh.dx; sh.r.t += dy; sh.r.b += dy;
+    int ddx = sh.dx, dy = sh.dy + (sh.straight ? 0 : (2 * sh.age + 5) / 10);   // (Quagmire 3: the sniper's rocks don't fall)
+    if (sh.precise) preciseStep(sh, ddx, dy);
+    sh.r.l += ddx; sh.r.r += ddx; sh.r.t += dy; sh.r.b += dy;
     sh.fr = mkRect(0, 0, 4, 4);
     switch (sh.st) {
     case 1000: sh.st++; sh.fr = mkRect(28, 46, 37, 53); sh.r = mkRect(sh.r.l - 1, sh.r.t - 1, sh.r.r + 1, sh.r.b + 1); break;
@@ -752,7 +812,9 @@ static void locksTick(Sammy& s) {
             else if (f.type == kGoldNinjaType) { targets++; if (!f.on || f.st >= 500) lit++; }
         }
         if (targets > 0 && lit == targets) {
-            s.gateOpen = true; s.sounds.push_back(gLockFx ? 485 : 431);
+            s.gateOpen = true;
+            if (gLockFx) s.sounds.erase(std::remove(s.sounds.begin(), s.sounds.end(), 422), s.sounds.end());   // (Quagmire 3: the last
+            s.sounds.push_back(gLockFx ? 485 : 431);                    //  target's ding would sound over the door: just the door)
             for (size_t i = 0; i < s.walls.size() && i < (size_t)kMaxWalls; i++) if (s.walls[i].lock == 2) s.walls[i].on = false;
         }
     }
@@ -844,7 +906,7 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
         if (!blue && !ghost && s.lockOn && s.lockT == 0 && t.lockT == 1 && t.lockBtn > 0) { s.lockT = 1; s.lockBtn = t.lockBtn; }   // he pressed a lock button
         if (!blue && !ghost && t.pickNow && t.pickItem >= 0 && !t.twinZap) {  // bent down: the item is used up, on him
             size_t q = (size_t)t.pickItem; int type = 0;
-            if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST && L.items[q].type != ITEM_SCROLL && L.items[q].type != ITEM_KEY) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
+            if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST && L.items[q].type != ITEM_SCROLL && L.items[q].type != ITEM_KEY && L.items[q].type != ITEM_SNIPER && L.items[q].type != ITEM_SCOPE) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
             else if (q - L.items.size() < s.drops.size()) { auto& d = s.drops[q - L.items.size()]; if (d.on) { d.on = false; type = d.type; } }
             if (type == 2 || type == 9) { t.twinZap = true; t.health = 0; t.stunT = 0; s.sounds.push_back(409); }   // poison / the deadly bottle: he dies
             else if (type) s.sounds.push_back(412);                 // anything else does nothing for him: it's just gone
@@ -1184,6 +1246,8 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
                     if (L.items[k].type == ITEM_BOOST) s.boost = (int)std::lround(P.boostSec * 60);
                     else if (L.items[k].type == ITEM_SCROLL) ninjaStart(s);        // (Quagmire 3: the ninja scroll)
                     else if (L.items[k].type == ITEM_KEY) { s.keys++; s.sounds.push_back(gLockFx ? 486 : 431); }   // (Quagmire 3: a key)
+                    else if (L.items[k].type == ITEM_SNIPER) { s.sniper = true; s.sounds.push_back(486); }      // (Quagmire 3: the sniper rifle)
+                    else if (L.items[k].type == ITEM_SCOPE) { s.scope = true; s.sounds.push_back(486); }        // (and the scope)
                     else pickUp(s, sammyItemNo(L.items[k].type));            // (Sammy's own items, as he has them)
                 }
             } else if (k - L.items.size() < s.drops.size()) {

@@ -1,4 +1,4 @@
-// Quagmire 3: the game's own 100 levels, inside the program (the Switch plays them in order).
+// Quagmire 3: the game's own levels, inside the program (the Switch plays them in order), and the training levels (900 up).
 // Made from the campaign folder by tools/make_campaign.py; each is a level file, as the editor saves it.
 struct CampaignLevel { const char* name; const char* text; };
 static const CampaignLevel kCampaign[] = {
@@ -2017,3 +2017,349 @@ bar 232 388 254
 )Q3L"},
 };
 static const int kCampaignCount = 101;
+static const CampaignLevel kTraining[] = {
+  {"900", R"Q3L(quagmire3-level 1
+name Portal to Portal
+background 48
+tiles 5
+start 160 300
+exit 480 300
+floor 110,300 530,300
+sign 184 300 4 Welcome to training!|Every level works the same way: you beam in at one teleporter, and you leave by the exit teleporter.|Roll with [move]. Stop under the exit's dome and press [action] to beam out.
+)Q3L"},
+  {"901", R"Q3L(quagmire3-level 1
+name Stopping and Turning
+background 48
+tiles 5
+start 70 300
+exit 330 300
+floor 30,300 610,300
+sign 94 300 4 Sammy rolls up to speed, and he needs a moment to stop and a moment to turn round.|Let go of [move] a little before the exit to stop under it. Rolled past? Turn back and try again.
+)Q3L"},
+  {"902", R"Q3L(quagmire3-level 1
+name Jumping
+background 48
+tiles 5
+start 70 300
+exit 570 300
+floor 30,300 200,300
+floor 240,300 380,300
+floor 430,300 610,300
+floor 20,370 620,370
+ladder 48 300 370
+sign 94 300 4 Press [jump] to jump. Rolling first carries you further.|Two gaps to cross. Miss one and you land safely below: climb the ladder with [up] to try again.
+)Q3L"},
+  {"903", R"Q3L(quagmire3-level 1
+name Ladders
+background 48
+tiles 5
+start 70 370
+exit 560 130
+floor 30,370 300,370
+floor 200,250 440,250
+floor 380,130 610,130
+ladder 270 250 370
+ladder 410 130 250
+sign 94 370 4 Ladders: stand in front of one and hold [up] to climb, or [down] at the top to climb down.|Let go part way and you drop.
+)Q3L"},
+  {"904", R"Q3L(quagmire3-level 1
+name Mind the Drop
+background 48
+tiles 5
+start 70 200
+exit 570 370
+floor 30,200 250,200
+floor 30,370 610,370
+ladder 60 200 370
+sign 94 200 4 The red bar on the status bar is Sammy's health.|Long falls hurt: more than about twice his height takes health, and a very long fall takes most of it.|The ladder is the safe way down.
+)Q3L"},
+  {"905", R"Q3L(quagmire3-level 1
+name Picking Things Up
+background 48
+tiles 5
+start 60 300
+exit 580 300
+floor 20,300 620,300
+item fullhealth 160 293
+item health 300 293
+item poison 360 293
+item ammo5 450 297
+item fuel 520 295
+sign 84 300 4 Things to pick up: stand still right over one and press [action] to bend down for it.|Good bottles all look alike, and so do bad ones. These first two are good: they give health back.
+sign 332 300 5 Careful: this bottle is the bad kind, and drinking it takes health. Roll past it.
+)Q3L"},
+  {"906", R"Q3L(quagmire3-level 1
+name Lifts
+background 47
+start 70 300
+exit 590 180
+floor 30,300 180,300
+floor 420,302 520,302
+floor 552,182 620,182
+floor 20,370 620,370
+ladder 48 300 370
+lift 300 301 across narrow 1 184 416
+lift 536 260 updown narrow 1 181 330
+sign 94 300 4 Lifts: roll onto one from a floor level with it, or drop onto it as it passes below you. Stand still and it carries you.|To get off, roll off onto a floor that's a little lower.
+)Q3L"},
+  {"907", R"Q3L(quagmire3-level 1
+name Bars
+background 47
+start 70 300
+exit 570 300
+floor 30,300 200,300
+floor 440,300 610,300
+floor 20,370 620,370
+ladder 48 300 370
+bar 120 520 245
+sign 94 300 4 Bars: jump, and while you're in the air press [action] to put Sammy's arm up. He catches the bar and hangs.|Hanging, [move] moves you along it. [jump] lets go.
+)Q3L"},
+  {"908", R"Q3L(quagmire3-level 1
+name Throwing
+background 47
+start 70 300
+exit 590 300
+floor 30,300 610,300
+wall 545 200 300 pillar targets
+sign 94 300 4 [throw] throws a rock and [aim] aims it higher or lower. The dots on the status bar are your rocks.|Hit all three targets to open the gate.
+enemy 34 155 193 right 0 0
+enemy 34 263 276 right 0 0
+enemy 34 125 270 right 0 0
+)Q3L"},
+  {"909", R"Q3L(quagmire3-level 1
+name Shot Power
+background 47
+start 60 370
+exit 600 370
+floor 20,370 620,370
+wall 575 270 370 pillar targets
+sign 84 370 4 Shot power: hold [power] the way you face as you throw to throw further, or the other way to throw shorter.|Aim a little up with [aim], then light all three targets: one short, one normal, one long.
+enemy 34 154 344 right 0 0
+enemy 34 253 346 right 0 0
+enemy 34 388 346 right 0 0
+)Q3L"},
+  {"910", R"Q3L(quagmire3-level 1
+name Meanies
+background 47
+start 60 300
+exit 590 300
+floor 20,300 620,300
+sign 84 300 4 Touching most creatures hurts. A rock stuns this red bird for a few seconds: hit it, then roll past.
+sign 410 300 5 Spikes spring up on a timer, and touching them is deadly. Wait for them to drop, then go.
+enemy 3 260 273 left 1 12
+enemy 8 470 297 right 10 25
+)Q3L"},
+  {"911", R"Q3L(quagmire3-level 1
+name Lock and Key
+background 50
+tiles 3
+start 60 300
+exit 590 300
+floor 20,300 620,300
+item key 220 293
+wall 460 190 300 pillar locked
+sign 84 300 4 A key opens a locked wall. Pick it up with [action]; it shows on the status bar.|Then roll into the locked wall to open it. Each key opens one wall.
+)Q3L"},
+  {"912", R"Q3L(quagmire3-level 1
+name The Code Lock
+background 50
+tiles 3
+start 60 300
+exit 590 300
+floor 20,300 620,300
+wall 470 190 300 pillar
+sign 84 300 4 A code lock: press its buttons in the right order to open the wall. Stand under a button and press [action].|The code changes every time. This one is two presses long, so there are only four codes to try. A wrong code just starts it again.
+lock 250 300 2 2 1,2 wall 1
+)Q3L"},
+  {"913", R"Q3L(quagmire3-level 1
+name The Rotor
+background 50
+tiles 3
+start 60 300
+exit 570 160
+floor 20,300 260,300
+floor 470,160 620,160
+floor 20,370 620,370
+item fuel 170 295
+ladder 40 300 370
+sign 84 300 4 Sammy has a rotor in his hat, and it runs on fuel: the green bar. Pick up the fuel can first.|[rotor] puts the rotor out. Hold [up] to fly up and [down] to come down, and steer with [move]. Settle on the ledge, then press [rotor] to put it away.
+)Q3L"},
+  {"914", R"Q3L(quagmire3-level 1
+name Trapdoors
+background 50
+tiles 3
+start 60 250
+exit 580 250
+floor 20,250 620,250 trap=300:seen
+floor 20,370 620,370
+ladder 40 250 370
+sign 84 250 4 This worn patch with two rivets is a trapdoor: it drops open when anything rolls onto it, and stays open.|Jump over it. Some trapdoors are hidden, so watch for floors that look too easy...
+)Q3L"},
+  {"915", R"Q3L(quagmire3-level 1
+name Carousels
+background 50
+tiles 3
+start 65 243
+exit 580 243
+floor 34,243 184,243
+floor 471,243 601,243
+floor 20,370 620,370
+ladder 48 243 370
+wheel 331 246 80 4 20 narrow 0
+sign 89 243 4 A carousel's platforms go round and round. Jump onto one, ride it over the top, and jump off on the far side.
+)Q3L"},
+  {"916", R"Q3L(quagmire3-level 1
+name Teleporters
+background 50
+tiles 3
+start 60 300
+exit 580 140
+floor 20,300 260,300
+floor 420,140 620,140
+pad 1 200 300
+pad 1 470 140
+sign 84 300 4 Teleporters inside a level come in pairs. Stand under one's dome and press [action] to beam to its partner.
+)Q3L"},
+  {"917", R"Q3L(quagmire3-level 1
+name Bats and Mines
+background 43
+tiles 4
+start 60 300
+exit 590 300
+floor 20,300 620,300
+floor 180,170 420,170
+sign 84 300 4 Bats hang still until you come near, then flutter at you and drain your health while they touch you. One rock knocks a bat down.
+sign 400 300 5 Mines explode when they're touched. Hit this one with a rock from a safe distance.
+enemy 7 330 176 right 1 1
+enemy 9 470 295 right 1 0
+)Q3L"},
+  {"918", R"Q3L(quagmire3-level 1
+name Clear the Way
+background 43
+tiles 4
+start 60 300
+exit 590 300
+floor 20,300 620,300
+floor 160,170 300,170
+floor 360,170 500,170
+wall 545 190 300 pillar enemies
+sign 84 300 4 A gate with a skull opens only when every enemy that can be beaten is gone.|Knock down both bats and the somersaulter, and the way is clear.
+enemy 7 230 176 right 1 1
+enemy 7 430 176 right 1 1
+enemy 1 330 290 right 1 12
+)Q3L"},
+  {"919", R"Q3L(quagmire3-level 1
+name The Ninja Scroll
+background 43
+tiles 4
+start 60 300
+exit 570 300
+floor 20,300 220,300
+floor 340,300 620,300
+floor 20,370 620,370
+item scroll 130 293
+ladder 40 300 370
+sign 84 300 4 The scroll turns Sammy into the ninja for 30 seconds. He runs faster, [jump] springs into a long leap, and [throw] kicks and chops.|Press [action] while standing to turn back early.
+enemy 3 470 273 left 1 8
+)Q3L"},
+  {"920", R"Q3L(quagmire3-level 1
+name The Scope
+background 58
+start 60 300
+exit 600 300
+floor 20,300 620,300
+item scope 120 293
+wall 575 160 300 pillar targets
+sign 84 300 4 The scope shows the path your next rock will take, as red dots, until you leave the level.|Pick it up, then use [aim] and [power] until the dots reach each target.
+enemy 34 184 164 right 0 0
+enemy 34 373 243 right 0 0
+enemy 34 217 279 right 0 0
+)Q3L"},
+  {"921", R"Q3L(quagmire3-level 1
+name The Sniper
+background 58
+start 380 260
+exit 605 370
+floor 150,260 400,260
+floor 20,370 625,370
+item sniper 300 253
+wall 580 290 370 pillar targets
+sign 404 260 4 The sniper rifle fires rocks dead straight, until you leave the level. Aim it any way you like with [sniperaim]: a laser shows the line.|Light all four targets, then drop down to the exit.
+enemy 34 90 120 right 0 0
+enemy 34 600 40 right 0 0
+enemy 34 545 330 right 0 0
+enemy 34 30 236 right 0 0
+)Q3L"},
+  {"922", R"Q3L(quagmire3-level 1
+name Questions
+background 58
+start 60 300
+exit 580 300
+floor 20,300 620,300
+sign 84 300 4 This pale robot bars the way with a question. Stand next to him, facing him, and press [action] to hear it.|Answer right and he's gone. Answer wrong and he shoots!
+enemy 32 330 256 left 1 0 q:What does the red bar on the status bar show?|Health|Fuel|Rocks
+)Q3L"},
+  {"923", R"Q3L(quagmire3-level 1
+name Rising Acid
+background 58
+acid 470 160 5 6
+start 60 370
+exit 560 130
+floor 20,370 620,370
+floor 20,250 400,250
+floor 300,130 620,130
+ladder 100 250 370
+ladder 370 130 250
+sign 84 370 4 Rising acid kills at a touch. It waits a few seconds, then starts to climb.|Get up high, fast: the exit is at the top.
+)Q3L"},
+  {"924", R"Q3L(quagmire3-level 1
+name The Red Twin
+background 57
+tiles 9
+start 100 300
+exit 590 300
+floor 20,300 620,300
+wall 30 200 300 pillar
+wall 628 200 300 pillar
+sign 124 300 4 The red twin moves as your mirror image: roll left and he rolls right. His rocks kill in one hit, and touching him hurts.|Only an electric beam gets rid of him. Roll left until he's between the beam's posts, stop, and wait for it to come on. Then pass it while it's off.
+enemy 30 430 256 left 0 0
+enemy 4 470 253 right 69 1
+)Q3L"},
+  {"925", R"Q3L(quagmire3-level 1
+name The Blue Hunter
+background 57
+tiles 9
+start 60 300
+exit 590 300
+floor 20,300 620,300
+floor 300,180 620,180
+pad 1 200 300
+pad 1 330 180
+sign 84 300 4 The blue hunter always knows where you are, and one of his rocks kills.|A rock of yours stuns him for a moment. Teleporters are your way to get away: he can't use them.
+enemy 31 560 136 left 15 8
+)Q3L"},
+  {"926", R"Q3L(quagmire3-level 1
+name Graduation
+background 57
+tiles 9
+start 60 370
+exit 590 130
+floor 20,370 250,370
+floor 290,370 620,370
+floor 360,250 620,250
+floor 20,252 180,252
+floor 20,130 260,130
+floor 440,130 620,130
+item ammo5 540 247
+item key 110 245
+ladder 600 250 370
+ladder 40 130 252
+lift 270 251 across narrow 1 184 356
+wall 380 170 250 pillar targets
+wall 520 40 130 pillar locked
+bar 200 500 75
+sign 84 370 4 Graduation: one last level that uses a bit of everything you've learnt.|You're ready for the real thing. Good luck!
+enemy 34 480 180 right 0 0
+)Q3L"},
+};
+static const int kTrainingCount = 27;

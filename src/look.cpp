@@ -169,7 +169,7 @@ bool Look::init(SDL_Renderer* ren) {
     return true;
 }
 
-void Look::begin() { SDL_SetRenderTarget(r, screen); SDL_RenderSetScale(r, 1, 1); (SDL_RenderSetClipRect)(r, nullptr); gOx = ox; }
+void Look::begin() { frameNo++; SDL_SetRenderTarget(r, screen); SDL_RenderSetScale(r, 1, 1); (SDL_RenderSetClipRect)(r, nullptr); gOx = ox; }
 void Look::end() { SDL_SetRenderTarget(r, nullptr); gOx = 0; }
 void Look::setWide(int side) {
     SDL_Texture* w = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, kLevelW + 2 * side, kLevelH);
@@ -350,6 +350,7 @@ void Look::bar(const Bar& b, Uint8 a) {
 
 // A sign (Sammy's info terminal, CODE 2 $437E): a little 8 x 9 terminal, blue, red or green, 44 px above its floor
 void Look::sign(const Sign& g, Uint8 a) {
+    if (g.isMessage()) return;                                       // (Quagmire 3: message signs aren't seen in the game)
     int t = std::max(1, std::min(3, g.type)), x = (int)std::lround(g.x), y = (int)std::lround(g.y);
     if (g.isReset() && tex[MISC]) SDL_SetTextureColorMod(tex[MISC], 120, 255, 140);   // (Quagmire 3) the item reset button: a sign, but green
     piece(MISC, mkRect(28 + 9 * (t - 1), 55, 36 + 9 * (t - 1), 64), mkRect(x, y - 44, x + 8, y - 35), a);
@@ -415,6 +416,8 @@ bool Look::itemPicture(int n, int& sh, QR& src) const {
 }
 void Look::item(const Item& it, Uint8 a) {
     if (it.type == ITEM_KEY) { QR b = itemBox(it); int cx = (b.l + b.r) / 2; piece(sheet("key"), mkRect(0, 0, 13, 7), mkRect(cx - 6, b.b - 7, cx + 7, b.b), a); return; }   // (Quagmire 3)
+    if (it.type == ITEM_SNIPER) { QR b = itemBox(it); int cx = (b.l + b.r) / 2; piece(sheet("sniper"), mkRect(0, 0, 17, 7), mkRect(cx - 8, b.b - 7, cx + 9, b.b), a); return; }
+    if (it.type == ITEM_SCOPE) { QR b = itemBox(it); int cx = (b.l + b.r) / 2; piece(sheet("scope"), mkRect(0, 0, 15, 7), mkRect(cx - 7, b.b - 7, cx + 8, b.b), a); return; }
     if (it.type == ITEM_SCROLL) { QR b = itemBox(it); piece(sheet("scroll"), mkRect(0, 0, 7, 13), mkRect(b.l, b.b - 13, b.l + 7, b.b), a); return; }   // (Quagmire 3)
     int n = sammyItemNo(it.type); if (!n) n = 13;                   // (the boost: Sammy's potion bottle, for now)
     int sh; QR src; if (!itemPicture(n, sh, src)) return;
@@ -425,6 +428,8 @@ void Look::itemIcon(int type, float x, float y, float w, float h) {
     int sh; QR src; if (!itemPicture(n, sh, src) || sh < 0) return;
     if (type == ITEM_SCROLL) { sh = sheet("scroll"); src = mkRect(0, 0, 7, 13); if (sh < 0) return; }
     if (type == ITEM_KEY) { sh = sheet("key"); src = mkRect(0, 0, 13, 7); if (sh < 0) return; }
+    if (type == ITEM_SNIPER) { sh = sheet("sniper"); src = mkRect(0, 0, 17, 7); if (sh < 0) return; }
+    if (type == ITEM_SCOPE) { sh = sheet("scope"); src = mkRect(0, 0, 15, 7); if (sh < 0) return; }
     float sw = (float)(src.r - src.l), shh = (float)(src.b - src.t), k = std::floor(std::min(3.0f, std::min(w / sw, h / shh)));
     if (k < 1) k = 1;
     SDL_Rect s{src.l, src.t, (int)sw, (int)shh}; SDL_FRect d{x + (w - sw * k) / 2, y + (h - shh * k) / 2, sw * k, shh * k};
@@ -586,6 +591,38 @@ void Look::enemyIcon(int type, float x, float y, float w, float h) {
     SDL_RenderCopyF(r, tex[sh], &src, &dst);
     if (type == -1) tint(0);
 }
+void Look::laser(const float* xs, const float* ys, int n, bool solid) {   // (Quagmire 3) the sniper's laser, or the scope's dotted path
+    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);              // (drawn with the macros above: on the wide screen, ox along too)
+    const Uint32 t = frameNo * 1000u / 60u;                          // (milliseconds, from the frames drawn: steady, 60 a second)
+    if (solid) {                                                     // a steady line, with bright pulses running out along it
+        for (int k = 1; k < n; k++) {
+            SDL_SetRenderDrawColor(r, 255, 40, 30, 60); SDL_RenderDrawLine(r, (int)xs[k - 1], (int)ys[k - 1] + 1, (int)xs[k], (int)ys[k] + 1);
+            SDL_SetRenderDrawColor(r, 255, 40, 30, 170); SDL_RenderDrawLine(r, (int)xs[k - 1], (int)ys[k - 1], (int)xs[k], (int)ys[k]);
+        }
+        const int gap = 9, ph = (int)(t / 40 % gap);                 // (one step of the path every 40 ms: a pulse each 9 steps)
+        for (int k = ph; k < n; k += gap) { SDL_SetRenderDrawColor(r, 255, 150, 120, 235); SDL_Rect d{(int)xs[k] - 1, (int)ys[k] - 1, 3, 3}; SDL_RenderFillRect(r, &d); }
+        if (n > 0) { const int p = 3 + (int)(t / 120 % 2); SDL_SetRenderDrawColor(r, 255, 90, 70, 230); SDL_Rect d{(int)xs[n - 1] - p / 2, (int)ys[n - 1] - p / 2, p, p}; SDL_RenderFillRect(r, &d); }   // (its dot, glinting)
+    } else {                                                         // dots that march from his hand to the path's end, again and again
+        const int gap = 3; const float ph = (float)(t % 240) / 240.0f * gap;
+        for (float f = ph; f < n - 1; f += gap) {
+            int k = (int)f; float u = f - k;
+            float x = xs[k] + (xs[k + 1] - xs[k]) * u, y = ys[k] + (ys[k + 1] - ys[k]) * u;
+            Uint8 al = (Uint8)(120 + 115 * std::min(1.0f, f / 6.0f));     // (they come up out of his hand)
+            SDL_SetRenderDrawColor(r, 255, 40, 30, al); SDL_Rect d{(int)std::lround(x) - 1, (int)std::lround(y) - 1, 2, 2}; SDL_RenderFillRect(r, &d);
+        }
+    }
+}
+void Look::barrel(float x, float y, float dx, float dy, float len) {   // (Quagmire 3) the sniper's long barrel, from his hand the way he aims
+    float m = std::sqrt(dx * dx + dy * dy); if (m < 0.01f) return; dx /= m; dy /= m;
+    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
+    auto stamp = [&](float a, float off, int sz, Uint8 cr, Uint8 cg, Uint8 cb) {   // (a little square along it, off to one side)
+        SDL_SetRenderDrawColor(r, cr, cg, cb, 255);
+        SDL_Rect d{(int)std::floor(x + dx * a - dy * off - sz / 2.0f + 0.5f), (int)std::floor(y + dy * a + dx * off - sz / 2.0f + 0.5f), sz, sz}; SDL_RenderFillRect(r, &d); };
+    for (float a = -1.0f; a <= len; a += 0.5f) stamp(a, 0.0f, 2, 44, 46, 54);              // (dark gun-metal, two pixels thick)
+    const float up = dx >= 0 ? -0.5f : 0.5f;                                              // (lit along its upper side)
+    for (float a = 0.5f; a <= len - 2.0f; a += 0.5f) stamp(a, up, 1, 150, 156, 170);
+    stamp(len, 0.0f, 2, 18, 18, 22);                                                      // (its muzzle)
+}
 void Look::rocks(const Sammy& s) {                               // a rock, or the pieces of one breaking up (CODE 3 $1EF2)
     for (auto& sh : s.shots) { if (!sh.on) continue; QR f = sh.fr.r > sh.fr.l ? sh.fr : mkRect(0, 0, 4, 4); piece(MISC, f, sh.r); }
     for (auto& g : s.ghostRocks) piece(MISC, mkRect(0, 0, 4, 4), g.r);   // (off the side of Sammy's screen: seen on the wide one)
@@ -621,5 +658,7 @@ void Look::hud(const Sammy* s) {
     for (int i = 0; i < (s ? std::min(3, s->lives) : 3); i++) blit(MISC, 4, 0, 25, 32, 240.0f + 30 * i, 406);
     int ammo = s ? s->ammo : kAmmoStart;
     for (int i = 0; i < std::min(10, ammo); i++) blit(MISC, 0, 0, 4, 4, 379.0f + 12 * (i % 5), 414.0f + 10 * (i / 5));   // (Quagmire 3 carries at most 10)
+    if (s && s->sniper) piece(sheet("sniper"), mkRect(0, 0, 17, 7), mkRect(358, 411, 375, 418));    // (Quagmire 3: the sniper rifle,
+    if (s && s->scope) piece(sheet("scope"), mkRect(0, 0, 15, 7), mkRect(359, 423, 374, 430));       //  the scope, on the status bar)
     if (s && s->keys > 0) { int k = sheet("key"); for (int i = 0; i < std::min(3, s->keys); i++) piece(k, mkRect(0, 0, 13, 7), mkRect(343, 411 + 9 * i, 356, 418 + 9 * i)); }   // (Quagmire 3: his keys)
 }

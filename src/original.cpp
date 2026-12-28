@@ -116,6 +116,7 @@ OrigLevel buildOrig(const Level& L, int lvl) {
         const Sign& g = L.signs[i];
         if (i >= (size_t)kMaxSigns) { problem("more than 5 signs"); break; }
         if (g.isReset()) problem("an item reset button (Quagmire 3's own)");
+        if (g.isMessage()) problem("a message sign (Quagmire 3's own)");
         int p = platAt(g.x + 4, g.y, 8);
         if (p < 0) { problem("a sign is not over a floor"); continue; }
         e.word((int)i + 1); e.word((int)i + 1); e.word(g.type); e.word(p); e.word(R(g.x)); e.call(J_SIGN);
@@ -124,7 +125,7 @@ OrigLevel buildOrig(const Level& L, int lvl) {
     int ni = 0;
     for (size_t i = 0; i < L.items.size(); i++) {
         const Item& it = L.items[i]; int n = sammyItemNo(it.type);
-        if (!n) { problem(it.type == ITEM_SCROLL ? "a ninja scroll (Quagmire 3's own)" : it.type == ITEM_KEY ? "a key (Quagmire 3's own)" : "a boost item (Sammy has none)"); continue; }
+        if (!n) { problem(it.type == ITEM_SCROLL ? "a ninja scroll (Quagmire 3's own)" : it.type == ITEM_KEY ? "a key (Quagmire 3's own)" : it.type == ITEM_SNIPER ? "a sniper rifle (Quagmire 3's own)" : it.type == ITEM_SCOPE ? "a scope (Quagmire 3's own)" : "a boost item (Sammy has none)"); continue; }
         QR b = itemBox(it);
         int p = -1; for (int q = 1; q <= 8 && p < 0; q++) if (py[q] == b.b && px1[q] <= b.l + (b.r - b.l) / 2 && b.l + (b.r - b.l) / 2 <= px2[q]) p = q;
         if (p < 0) { problem(std::string(itemLabel(it.type)) + " not sitting on a floor"); continue; }
