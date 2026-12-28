@@ -145,6 +145,7 @@ static void bird(Foe& f, FoeWorld& w) {
 }
 
 // ---------- 7: bat (CODE 3 $3E78) ----------
+extern int gBatHurt;                                               // (sammy.cpp: Params::batHurt)
 static void bat(Foe& f, FoeWorld& w) {
     if (w.random(200) == 25) sound(w, 411);
     if (f.st == 500) { score(w, 1500); f.st = f.w6; f.w6 = 500; }
@@ -183,7 +184,8 @@ static void bat(Foe& f, FoeWorld& w) {
         f.q.l = f.r.l - f.p.l; f.q.t = f.r.t - f.p.t;
     }
     if (f.w6 < 500 && f.st != 20) addR(f.r, f.q.l, f.q.t, f.q.l, f.q.t);
-    if (sect(w.sam, f.r) && samOK(w)) hurt(w, 1);
+    if (sect(w.sam, f.r) && samOK(w)) { static unsigned odd = 0; hurt(w, 1 + (gBatHurt > 1 && (++odd & 1))); }   // (Sammy: 1 a tick, 30 a
+                                                                    //  second; Quagmire 3, Params::batHurt 2: 45 a second)
 }
 
 // ---------- 8: spikes (CODE 3 $2456) ----------
@@ -428,6 +430,7 @@ static void nestFlyer(Foe& f, FoeWorld& w) {
 }
 
 // ---------- 9: mine (CODE 3 $286A) ----------
+extern bool gMineKills;                                              // (sammy.cpp: Params::mineKills)
 static void mine(Foe& f, FoeWorld& w) {
     if (f.st < 500) {
         if (f.w6 == 1) setR(f.f, 79, 0, 91, 5); else setR(f.f, 79, 6, 97, 11);
@@ -444,7 +447,7 @@ static void mine(Foe& f, FoeWorld& w) {
     if (f.st > 500) {
         QR in = mkRect(f.r.l + 4, f.r.t + 1, f.r.r - 4, f.r.b - 4);
         if (sect(samInsetN(w), in) && samOK(w)) {
-            if (f.w6 != 1) kill(w);
+            if (f.w6 != 1 || gMineKills) kill(w);                   // (Quagmire 3: every mine kills)
             else if (f.face) { if (w.health && !w.samInvinc) *w.health /= 2; f.face = 0; }
         }
         if (w.hunters) for (size_t i = 0; i < w.hunters->size(); i++) {   // (Quagmire 3) and it kills him
@@ -1718,7 +1721,7 @@ static void zombie(Foe& f, FoeWorld& w) {
         QR body = mkRect(f.w30 - 8, f.r.b - 34, f.w30 + 8, f.r.b);
         if (samOK(w) && sect(body, w.sam)) {                    // his touch: slowed, drained
             if (w.samSlow) *w.samSlow = 45;
-            if (f.w2E % 4 == 0) hurt(w, 1);
+            if (f.w2E % 2 == 0) hurt(w, 1);                     // (15 a second)
             if (f.wC <= 0) { sound(w, 483); f.wC = 60; f.w32 = (short)std::max((int)f.w32, 40); }
         }
         break; }

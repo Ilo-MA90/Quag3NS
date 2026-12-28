@@ -7,10 +7,13 @@
 struct Look {
     enum Sheet { ROBOT, ITEMS, MISC, PAD, HUD };          // the first five sheets; the rest are found by name
     SDL_Renderer* r = nullptr;
-    static constexpr int kTexMax = 128;                  // Sammy's sheets, then Quagmire 3's backgrounds
+    static constexpr int kTexMax = 160;                  // Sammy's sheets, then Quagmire 3's backgrounds
     SDL_Texture* tex[kTexMax] = {};
     SDL_Texture* blueTex[kTexMax] = {};                  // (Quagmire 3) Sammy's sheets recoloured blue, for the blue hunter
     SDL_Texture* whiteTex[kTexMax] = {};
+    SDL_Texture* charTex[3][kTexMax] = {};               // (Quagmire 3) the robot, arm and lives icon for each character: 0 Sammy
+                                                         // 2026 (ours), 1 Sammy as he was, 2 Hum-Bot (the first Quagmire's)
+    int character = 0; void setCharacter(int c);
     SDL_Texture* origTex[kTexMax] = {};                  // (Quagmire 3) Sammy's sheets in his old colours (his are re-coloured), for the red twin
     bool origOn = false;                 // (Quagmire 3) and pale white, for the white twin
     bool blueOn = false; bool whiteOn = false;           // (the copies are swapped in while it's drawn)

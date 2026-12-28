@@ -13,6 +13,8 @@
 #include "world.h"
 #include <algorithm>
 #include <cmath>
+#include <random>
+#include <ctime>
 
 static const QR kStand = mkRect(78, 49, 90, 93);
 
@@ -88,7 +90,14 @@ static bool trapCheck(Sammy& s, int f, QR rr) {
     }
     return found;
 }
+static bool gLockRandom = false;                                  // (Params::lockRandom, set each tick)
+bool gNoFlyer = false;                                            // (Params::noFlyer, set each tick; world.cpp reads it)
+static int gJumpHold = 0;                                         // (Params::jumpHold, set each tick)
+static bool gTrapFix = false;                                    // (Params::trapFix, set each tick)
 static int gBarHold = 0;                                         // (Params::barHold, set each tick)
+int gBatHurt = 1;                                                 // (Params::batHurt, set each tick; enemies.cpp reads it)
+bool gMineKills = false;                                          // (Params::mineKills, set each tick; enemies.cpp reads it)
+bool gLockFx = false;                                             // (Params::lockFx, set each tick; world.cpp reads it too)
 // (Quagmire 3) hanging from a bar he caught a moment ago, or with the key that caught it still down: he holds on
 static bool barHeld(const Sammy& s) { return s.onBar && gBarHold > 0 && (s.barLock > 0 || !s.barFresh); }
 bool sammyTrap(Sammy& s, int f, QR r) { return trapCheck(s, f, r); }
@@ -602,7 +611,8 @@ static void states(const Level& L, Sammy& s, const Params& P) {
         case 3: SFR(s, 4, 96, 4, 113, 48, -4, 0, 1, 0); break;                                           //  sound is playing)
         case 4: s.sounds.push_back(428 | kSndIfNoPri3); SFR(s, 5, 78, 4, 95, 48, 2, 0, 2, 0); break;
         case 5: updateSpeed(L, s, P); d = rollStep(s); SFR(s, 6, 60, 4, 77, 48, d, 0, d, 0);
-                if (s.jumpBuf) { s.jumpBuf = false; if (s.kJump) keyJump(L, s, P); s.stackJunk = true; }   // (only if the key is still down)
+                if (s.jumpBuf) { s.jumpBuf = false; if (s.kJump || s.jumpQ > 0) keyJump(L, s, P); s.jumpQ = 0; s.stackJunk = true; }   // (only if the key
+                                                                    //  is still down; Quagmire 3: or a tap waits, jumpHold)
                 break;
         case 6: updateSpeed(L, s, P); d = rollStep(s); s.sounds.push_back(428 | kSndIfNoPri3); SFR(s, 7, 60, 4, 77, 48, d, 0, d, 0); break;
         case 7: updateSpeed(L, s, P); d = rollStep(s); s.sounds.push_back(428 | kSndIfNoPri3); SFR(s, 8, 78, 4, 95, 48, d, 0, d, 0); break;
@@ -882,6 +892,8 @@ static void sidePush(const Level& L, Sammy& s) {
         auto box = [&](int x, int y1) { return mkRect(x + 1, y1, x + 7, y1 + 10 + 3); };
         pushOut(s, box(l, yl)); pushOut(s, box(r - 10, yr));
         for (size_t k = 0; k < 3; k++) {                              // (each trapdoor slot, used or not)
+            if (gTrapFix && !(i < s.trapX.size() && k < s.trapX[i].size())) continue;   // (Quagmire 3: an unused slot sits at x 0, so it
+                                                                                          //  stopped him flying across x -12 and 26: not there)
             float tx = i < s.trapX.size() && k < s.trapX[i].size() ? s.trapX[i][k] : 0;
             int x = (int)std::lround(tx), y = 0; if (!floorY(L.floors[i], (float)std::max(l, std::min(r, x)), y)) y = yl;
             pushOut(s, box(x - 13, y)); pushOut(s, box(x + 30 - 5, y));
@@ -921,12 +933,19 @@ static void statusBar(Sammy& s) {
 static void syncOld(Sammy& s);
 // one of Sammy's ticks (30 a second), in the original's order (CODE 5 $6B96)
 void sammyTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
-    gMomentum = P.momentum; gPickReach = P.pickReach; gBarHold = P.barHold;
+    gMomentum = P.momentum; gPickReach = P.pickReach; gBarHold = P.barHold; gLockFx = P.lockFx; gMineKills = P.mineKills; gBatHurt = P.batHurt; gTrapFix = P.trapFix; gJumpHold = P.jumpHold; gNoFlyer = P.noFlyer; gLockRandom = P.lockRandom;
     s.shotPower = in.power;
     s.pr = s.r;                                                   // where he was last drawn
     s.throwNow = false; s.lifeLost = false; s.pickNow = false; s.teleportNow = false; s.stackJunk = false;
     if (s.boost > 0) s.boost = std::max(0, s.boost - 2);
     if (s.edgeT < 99) s.edgeT++;
+    if (gLockRandom && s.lockOn && !s.lockFresh && !s.lockOpened) {   // (Quagmire 3) a new code, each go at the level
+        static std::mt19937 rnd((unsigned)std::random_device{}() ^ (unsigned)std::time(nullptr));
+        const int n = (int)s.lockCode.size(), kinds = std::max(1, std::min((int)s.lockBtns.size(), L.lock.kinds));
+        s.lockCode.clear(); for (int k = 0; k < n; k++) s.lockCode.push_back(1 + (int)(rnd() % (unsigned)kinds));
+        s.lockIn.clear(); s.lockFresh = true;
+    }
+    const bool tapped = s.qJump || in.jumpPressed;                // (Quagmire 3: a fresh press, for jumpHold)
     const bool jump = in.jumpHeld || s.qJump, fire = in.fireHeld || s.qFire, extra = in.rotorHeld || s.qRotor, hat = in.hatHeld || s.qHat;
     if (!s.onBar) { s.barLock = 0; s.barFresh = true; }           // (Quagmire 3: the bar hold, counted down once a tick)
     else { if (s.barLock > 0) s.barLock--; if (!jump && !extra && !hat) s.barFresh = true; }
@@ -1013,6 +1032,17 @@ void sammyTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
     if (hat) key(6);                                              // (Quagmire 3: the Switch's rotor button)
     if (in.up) key(4);
     if (jump) key(5);
+    if (gJumpHold > 0 && s.health > 0 && !s.rotor) {               // (Quagmire 3) a tap while braking, turning round or setting off
+        const bool waits = s.st == 3 || s.st == 4 || (s.st == 6 && s.edgeT > 8) || (s.st == 5 && s.sub <= 4);
+        if (tapped && waits) s.jumpQ = gJumpHold;
+        else if (s.jumpQ > 0) {
+            if (s.st == 0) { if (!jump) keyJump(L, s, P); s.jumpQ = 0; }  // (stopped: up he goes)
+            else if (s.st == 5 && s.sub <= 5) s.jumpBuf = true;     // (setting off: the roll's 5th step takes it, below)
+            else if (s.st == 3 || s.st == 4) {}                        // (it waits out the turn: 6 steps)
+            else if (s.st == 6) s.jumpQ--;                              // (and braking, for a moment)
+            else s.jumpQ = 0;
+        }
+    }
     s.kLeft = in.left; s.kRight = in.right; s.kDown = in.down; s.kUp = in.up;
     statusBar(s);
     if (s.st == 13 && s.dieFlag) s.st = 15;
@@ -1103,7 +1133,7 @@ void lockTick(Sammy& s) {
         s.lockIn.clear();
         if (right) {
             for (auto& v : s.lockLook) v = 2;
-            s.sounds.push_back(431); s.lockOn = false; s.lockOpened = true;
+            s.sounds.push_back(gLockFx ? 485 : 431); s.lockOn = false; s.lockOpened = true;
             if (s.lockLift >= 0 && s.lockLift < (int)s.lifts.size()) { LiftRT& d = s.lifts[s.lockLift]; d.on = true; d.r = d.p = d.home; }   // a lift appears
             if (s.lockWall >= 0 && s.lockWall < (int)s.walls.size()) s.walls[s.lockWall].on = false;                                     // a wall goes
         } else { for (auto& v : s.lockLook) v = 3; s.lockT = 20; }

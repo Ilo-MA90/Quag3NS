@@ -672,6 +672,7 @@ background 51
 tiles 2
 start 60 370
 exit 600 100
+wall 575 120 215 pillar enemies
 floor 20,370 110,370
 floor 155,327 235,327
 floor 581,215 621,215

@@ -159,6 +159,13 @@ struct App {
         P = Params();
         if (fs::exists(paramsPath)) { std::string t = readFile(paramsPath); ::loadParams(t, P); if (t.find("settings v2") == std::string::npos) writeFile(paramsPath, saveParams(P)); }
         else writeFile(paramsPath, saveParams(P));
+        P.lockRandom = true;                                    // (Quagmire 3: a new code each time you enter a level)
+        P.noFlyer = true;                                       // (Quagmire 3: never drawn, so it's gone: no chime, no hidden bonus)
+        P.jumpHold = 6;                                         // (Quagmire 3: a jump tap while braking or turning is kept a fifth of a second)
+        P.trapFix = true;                                       // (Quagmire 3: no invisible walls for the rotor at x -12 and 26)
+        P.batHurt = 2;                                          // (Quagmire 3: a bat drains half as fast again, 45 a second)
+        P.mineKills = true;                                     // (Quagmire 3: one blast and he's gone)
+        P.lockFx = true;                                        // (Quagmire 3: its own lock sounds)
         P.barHold = 30;                                         // (Quagmire 3: a second's hold on a caught bar)
         P.ammoMax = 10;                                         // (Quagmire 3: at most 10 rocks, so they're worth saving)
     }
@@ -380,10 +387,16 @@ struct App {
             in.rotorHeld = held.rotorHeld || (ks[SDL_SCANCODE_Q] && signKey != SDLK_q) || padRotorHeld;
             in.fireHeld = ((SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK) != 0 && !signClick) || padFireHeld || trigHeld;
         }
+        if (switchUI && transPhase == 0 && !sam.won && sam.st == 55 && sam.sub >= kEarlySub && sam.jt >= 2 && sam.termIdx == 0
+            && L.hasExit() && cur + 1 < (int)files.size() && nxSnapshot()) { transPhase = 1; transT = 0; earlyBlur = true; }
+            // (beaming away into the exit: the blur starts while he goes, and the beam finishes unseen behind it)
         if (switchUI && transPhase == 1) {                              // blurring the level left: then the next loads, unseen
-            nxBlurStep();
-            if (++transT >= kBlurT) { wonT = 0; nxNextLevel(); transPhase = 2; transT = 0; }
-            return;
+            if (earlyBlur && !sam.won && (sam.dead || sam.st != 55)) { earlyBlur = false; transPhase = 0; }   // (never: but not stuck)
+        }
+        if (switchUI && transPhase == 1) {
+            if (transT < kBlurT) { nxBlurStep(); transT++; }
+            if (transT >= kBlurT && (!earlyBlur || sam.won)) { wonT = 0; earlyBlur = false; nxNextLevel(); transPhase = 2; transT = 0; return; }
+            if (!earlyBlur) return;
         }
         if (switchUI && transPhase == 2 && ++transT >= kFadeT) transPhase = 0;
         if (switchUI && (paused || menuOpen)) return;
@@ -393,6 +406,7 @@ struct App {
         if (switchUI && sam.dead) { if (++goT > 200) { if (campaign) nxToTitle(); else nxGoToLevels(); } return; }
         if (sam.dead) { if (++deadT > 50) { Vec2 st = L.start; lastTrail = sam.trail; sam = newSammy(L, st); deadT = 0; playFrames = 0; } return; }
         if (sam.won) {                                          // through the exit teleporter: on to the next level file
+            if (switchUI && transPhase == 1) return;            // (the blur's already going: above)
             if (++wonT < 40) return;
             const bool more = sam.wentBack ? cur > 0 : cur + 1 < (int)files.size();
             if (switchUI && transPhase == 0 && more && nxSnapshot()) { transPhase = 1; transT = 0; wonT = 40; return; }   // (blur first: below)
@@ -414,7 +428,8 @@ struct App {
     }
 
     // ---------- input ----------
-    int aimNow() const { return padAiming ? (int)std::lround(padAim) : aimBandFromY(toWorld(mx, my).y); }   // Sammy: the pointer's height aims
+    int aimNow() const { int b = padAiming ? (int)std::lround(padAim) : aimBandFromY(toWorld(mx, my).y);   // Sammy: the pointer's height aims
+        return std::max(2, b); }   // (Quagmire 3: the top is band 2, straight up; band 1 leans forward again)   // Sammy: the pointer's height aims
     void selectTool(Tool t) {
         if (drafting) finishFloor();
         if (padPending >= 0 && t != T_PAD) { cancelPad(); }
@@ -807,9 +822,9 @@ struct App {
                 d.horiz = !d.horiz; b = liftBox(d);
                 if (d.horiz) { d.lo = b.l - before; d.hi = b.r + after; } else { d.lo = b.t - before; d.hi = b.b + after; }
                 changed(); }
-            else if (sel.k == Sel::WALL && shift) {                        // (Quagmire 3) Shift+X: plain, locked (a key opens it), a target gate
-                pushUndo(); Wall& d = L.walls[sel.i]; d.lock = (d.lock + 1) % 3; changed();
-                setStatus(d.lock == 1 ? "Locked wall: Sammy with a key opens it by rolling into it" : d.lock == 2 ? "Target gate: it opens when every target in the level is lit (and any gold ninja is down)" : "A plain wall"); }
+            else if (sel.k == Sel::WALL && shift) {                        // (Quagmire 3) Shift+X: plain, locked (a key opens it), a target gate, an enemy gate
+                pushUndo(); Wall& d = L.walls[sel.i]; d.lock = (d.lock + 1) % 4; changed();
+                setStatus(d.lock == 1 ? "Locked wall: Sammy with a key opens it by rolling into it" : d.lock == 2 ? "Target gate: it opens when every target in the level is lit (and any gold ninja is down)" : d.lock == 3 ? "Enemy gate: it opens when every enemy that can be killed is gone (red twins and blue hunters too)" : "A plain wall"); }
             else if (sel.k == Sel::WALL) { pushUndo(); L.walls[sel.i].style = L.walls[sel.i].style ? 0 : 1; changed(); setStatus(L.walls[sel.i].style ? "Pillar: rocks break on it" : "Rail: rocks pass through it"); }
             else if (sel.k == Sel::WHEEL) { pushUndo(); L.wheels[sel.i].speed = -L.wheels[sel.i].speed; changed(); setStatus(L.wheels[sel.i].speed >= 0 ? "Turns clockwise" : "Turns anticlockwise"); }
             else if (sel.k == Sel::FLOOR || sel.k == Sel::POINT) { pushUndo(); auto& f = L.floors[sel.i]; f.style = f.style ? 0 : 1; changed(); setStatus(f.style ? "Floor: rocks pass through it" : "Solid floor: rocks break on it"); }
@@ -904,7 +919,8 @@ struct App {
     // (Q3_SWITCHUI=1 shows all of it on a computer, for testing)
     bool switchUI = false; int menuTop = 0; SDL_Joystick* joy = nullptr; Uint32 padHeld = 0, nxLogical = 0;
     bool menuOpen = false, paused = false, docked = false; int page = 0, mainSel = 0, fadeA = 0, goT = 0, dockCheck = 0;
-    int nxFilter = 1, nxScan = 0; bool nxSound = true, nxMotion = true;   // (nxMotion: the background's breathing and mist)
+    int nxFilter = 1, nxScan = 0, nxChar = 0; bool nxSound = true, nxMotion = true;   // (nxChar: 0 Sammy 2026, 1 Sammy Original, 2 Hum-Bot)
+      // (nxMotion: the background's breathing and mist)
                // Picture: 0 Smooth, 1 Sharp; Scanlines: 0 Off, 1 Light, 2 Strong
     SDL_Texture* canvas = nullptr; SDL_Texture* mid = nullptr; int midK = 0;
     // (Quagmire 3, Switch) between levels: the last picture of the level just left blurs (the next one loads behind
@@ -914,7 +930,10 @@ struct App {
     SDL_FRect nxDst{0, 0, 0, 0};                                    // where the level picture goes on the screen
     // (The first blur shrank the picture to a quarter and a tenth and stretched it back: that made blocks and shimmer.
     // Now the picture is read back once and blurred properly, a step a frame, at full size.)
-    static constexpr int kBlurT = 18, kFadeT = 24, kBlurR = 3;      // frames: blurring, crossfading; blur radius a frame
+    static constexpr int kBlurT = 18, kFadeT = 18, kBlurR = 3;      // frames: blurring, crossfading; blur radius a frame
+    static constexpr int kEarlySub = 41;                            // beaming away into the exit: the blur starts at this step (gone at 44,
+                                                                    //  through at 50: 2 frames a step, so the blur's 18 frames end as he goes through)
+    bool earlyBlur = false;
     bool nxSnapshot() {                                             // the screen's level picture, read back to be blurred
         if (!canvas) return false;
         if (!snapTex) {
@@ -992,8 +1011,8 @@ struct App {
            NB_SL = 16, NB_SU, NB_SR, NB_SD };                      // (libnx's SDL joystick button order; 16-19: the left stick as a d-pad)
     float u() const { return H / 720.0f; }                          // size of the Switch's menus: 1 in handheld, 1.5 docked
     fs::path nxSettingsPath() const { return home / "switch-settings.txt"; }
-    void nxLoadSettings() { std::ifstream f(nxSettingsPath()); int a, b, c, d; if (f >> a >> b >> c) { nxFilter = a & 1; nxScan = std::max(0, std::min(2, b)); nxSound = c != 0; if (f >> d) nxMotion = d != 0; } Sound::setMuted(!nxSound); }
-    void nxSaveSettings() { std::ofstream(nxSettingsPath()) << nxFilter << " " << nxScan << " " << (nxSound ? 1 : 0) << " " << (nxMotion ? 1 : 0) << "\n"; }
+    void nxLoadSettings() { std::ifstream f(nxSettingsPath()); int a, b, c, d; if (f >> a >> b >> c) { nxFilter = a & 1; nxScan = std::max(0, std::min(2, b)); nxSound = c != 0; if (f >> d) nxMotion = d != 0; int e; if (f >> e) nxChar = std::max(0, std::min(2, e)); } Sound::setMuted(!nxSound); look.setCharacter(nxChar); }
+    void nxSaveSettings() { std::ofstream(nxSettingsPath()) << nxFilter << " " << nxScan << " " << (nxSound ? 1 : 0) << " " << (nxMotion ? 1 : 0) << " " << nxChar << "\n"; }
     // 0 Resume, 7 Level Select (the title screen), 8 My Levels (the title screen), 1 Level List (playing one of My Levels),
     // 2 Sound, 5 Picture, 6 Scanlines, 3 Controls, 9 Return to Title (4, Restart Level, is no more)
     std::vector<int> nxItems() const {
@@ -1003,7 +1022,7 @@ struct App {
         if (title) v.push_back(7);                                   // (My Levels is gone from the Switch: the Mac is for trying levels)
 #endif
         if (playing && !campaign) v.push_back(1);
-        v.push_back(2); v.push_back(5); v.push_back(6); v.push_back(10); v.push_back(3);
+        v.push_back(11); v.push_back(2); v.push_back(5); v.push_back(6); v.push_back(10); v.push_back(3);   // (11: the character)
         // (4 Restart Level is gone: it gave every life back, so it undid the checkpoints)
         if (playing || nxMode == 1) v.push_back(9);
         return v;
@@ -1049,6 +1068,7 @@ struct App {
                 else if (id == 5) { nxFilter ^= 1; nxSaveSettings(); }
                 else if (id == 6) { nxScan = (nxScan + 1) % 3; nxSaveSettings(); }
                 else if (id == 10) { nxMotion = !nxMotion; nxSaveSettings(); }
+                else if (id == 11) { nxChar = (nxChar + 1) % 3; look.setCharacter(nxChar); nxSaveSettings(); }
                 else if (id == 3) page = 2;
                 else if (id == 4) nxPlay();
                 else if (id == 7) { page = 1; lvlSel = (int)nxCheckpoints().size() - 1; }
@@ -1135,7 +1155,7 @@ struct App {
         win = SDL_CreateWindow(GAME_NAME, 0, 0, d ? 1920 : 1280, d ? 1080 : 720, SDL_WINDOW_FULLSCREEN);
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC | SDL_RENDERER_TARGETTEXTURE);
         if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
-        if (!first) { g.init(ren, win); look.init(ren); if (switchUI) look.setWide(kSideX); nxMakeTitle(); fadeA = 255; }
+        if (!first) { g.init(ren, win); look.init(ren); look.setCharacter(nxChar); if (switchUI) look.setWide(kSideX); nxMakeTitle(); fadeA = 255; }
 #else
         (void)first;
 #endif
@@ -1204,6 +1224,7 @@ struct App {
         else for (int id : nxItems()) items.push_back(id == 0 ? "Resume" : id == 1 ? "Level List" : id == 7 ? "Level Select" : id == 8 ? "My Levels" : id == 9 ? "Return to Title"
                                         : id == 2 ? (nxSound ? "Sound:  On" : "Sound:  Off")
                                         : id == 5 ? (nxFilter ? "Picture:  Sharp" : "Picture:  Smooth") : id == 6 ? (nxScan == 0 ? "Scanlines:  Off" : nxScan == 1 ? "Scanlines:  Light" : "Scanlines:  Strong") : id == 10 ? (nxMotion ? "Background motion:  On" : "Background motion:  Off")
+                                        : id == 11 ? (nxChar == 1 ? "Character:  Sammy Original" : nxChar == 2 ? "Character:  Hum-Bot" : "Character:  Sammy 2026")
                                         : id == 3 ? "Controls" : "Restart Level");
         int n = page == 2 ? (int)ctl.size() : (int)items.size();
         const int cols = page == 1 ? std::max(1, (n + 9) / 10) : 1, rows = page == 1 ? std::min(n, 10) : n;   // (columns of 10: 101 levels make 21 checkpoints)
@@ -1639,7 +1660,7 @@ struct App {
         if (sel.k == Sel::WALL) { const Wall& d = L.walls[sel.i]; char b[96];
             g.text("SELECTED WALL", x, y, 11, C_MUTED, true); y += 18;
             g.text(d.style ? "Pillar (rocks break on it)" : "Rail (rocks pass through it)", x, y, 14, C_TEXT, true); y += 20;
-            if (d.lock) { g.text(d.lock == 1 ? "Locked: a key opens it" : "Target gate: opens when every target is lit", x, y, 12, C_YELLOW); y += 18; }
+            if (d.lock) { g.text(d.lock == 1 ? "Locked: a key opens it" : d.lock == 2 ? "Target gate: opens when every target is lit" : "Enemy gate: opens when the enemies are down", x, y, 12, C_YELLOW); y += 18; }
             snprintf(b, sizeof b, "From %d down to %d   (- / =)", (int)d.top, (int)d.bot); g.text(b, x, y, 12, C_TEXT); y += 18;
             g.text("X: pillar / rail. Shift+X: plain / locked / target gate.", x, y, 12, C_MUTED); y += 24; }
         if (sel.k == Sel::WHEEL) { const Wheel& c = L.wheels[sel.i]; char b[128];
@@ -1959,7 +1980,7 @@ struct App {
                 }
             }
             if (switchUI) { switchPoll(); fadeA = std::max(0, fadeA - 17); }   // (screen changes come in from black over a quarter second)
-            if (std::fabs(padStickY) > 0.25f && playing) { if (!padAiming) { padAim = (float)aimNow(); padAiming = true; } padAim = std::max(1.0f, std::min((float)kAimBands, padAim + padStickY * 0.25f)); }
+            if (std::fabs(padStickY) > 0.25f && playing) { if (!padAiming) { padAim = (float)aimNow(); padAiming = true; } padAim = std::max(2.0f, std::min((float)kAimBands, padAim + padStickY * 0.25f)); }
             if (scripted) { runScript(); if (playing) stepPlay(); if (quit) break; continue; }   // one game step per script frame, no drawing
             Uint64 now = SDL_GetPerformanceCounter(); double dt = (double)(now - last) / freq; last = now;
             if (dt > 0 && dt < 0.1) avgDt = avgDt * 0.95 + dt * 0.05;      // how often the screen is actually refreshing

@@ -55,6 +55,11 @@ static void sammyColours(std::vector<Uint8>& px, int w, int x0, int y0, int x1, 
     }
 }
 
+void Look::setCharacter(int c) {                                 // (Quagmire 3) whose robot sheet, arm and lives icon are drawn
+    tint(0);                                                       // (every swapped-in copy back first)
+    character = c < 0 || c > 2 ? 0 : c;
+    for (int i = 0; i < kTexMax; i++) if (charTex[character][i]) tex[i] = charTex[character][i];
+}
 bool Look::init(SDL_Renderer* ren) {
     r = ren;
     for (int i = 0; i < kQ3BackgroundCount && kArtSheetCount + i < kTexMax; i++) {      // Quagmire 3's backgrounds (bg11 on)
@@ -82,21 +87,23 @@ bool Look::init(SDL_Renderer* ren) {
         if (!q && !std::strncmp(a.name, "bg", 2)) { double sum = 0; for (size_t p = 0; p + 3 < px.size(); p += 4) sum += 0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2];
             bgLum[i] = (float)(sum / std::max<size_t>(1, px.size() / 4) / 255.0); }
         const std::vector<Uint8> orig = px;                        // (Sammy's own colours: the twins and the hunter are made from these)
+        std::vector<Uint8> asWas = px;                             // (Quagmire 3) Sammy as he was, for the character choice
         if (!q && !std::strcmp(a.name, "hud") && a.w >= 640)            // (Quagmire 3) the status bar's last column is white in
             for (int y = 0; y < a.h; y++) { Uint8* p = &px[((size_t)y * a.w + 639) * 4]; p[0] = p[1] = p[2] = 0; }   // Sammy's art: a line now the screen goes on past it
         bool recoloured = !q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm") || !std::strcmp(a.name, "misc"));
         if (!q && (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "arm"))) sammyColours(px, a.w, 0, 0, a.w, a.h);
         else if (!q && !std::strcmp(a.name, "misc")) {
             sammyColours(px, a.w, 4, 0, std::min(a.w, 29), std::min(a.h, 32));
+            for (std::vector<Uint8>* v : {&px, &asWas}) {
             for (int y = 0; y < std::min(a.h, 32); y++) for (int x = 4; x < std::min(a.w, 29); x++) {   // (Quagmire 3) the life icon's
-                Uint8* p = &px[((size_t)y * a.w + x) * 4];                                              // border: rusty red, not cyan
+                Uint8* p = &(*v)[((size_t)y * a.w + x) * 4];                                            // border: rusty red, not cyan
                 if (p[3] && p[0] == 0 && p[1] == 255 && p[2] == 255) { p[0] = 168; p[1] = 58; p[2] = 36; }
             }
             for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {     // (Quagmire 3) his rock (misc 0,0 - 4,4; the status bar's
-                Uint8* p = &px[((size_t)y * a.w + x) * 4]; if (!p[3]) continue;   // dots too): classic grey, light and dark,
+                Uint8* p = &(*v)[((size_t)y * a.w + x) * 4]; if (!p[3]) continue;   // dots too): classic grey, light and dark,
                 if (p[0] == 0x33 && p[1] == 0xcc && p[2] == 0xff) { p[0] = p[1] = p[2] = 184; }   // so it shows on dark and light
                 else if (p[0] == 0x00 && p[1] == 0x66 && p[2] == 0xff) { p[0] = p[1] = p[2] = 92; }
-            }
+            } }
         }
         if (recoloured && (origTex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h))) {
             SDL_UpdateTexture(origTex[i], nullptr, orig.data(), a.w * 4);
@@ -105,6 +112,27 @@ bool Look::init(SDL_Renderer* ren) {
         tex[i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h);
         if (!tex[i]) return false;
         SDL_UpdateTexture(tex[i], nullptr, px.data(), a.w * 4);
+        if (recoloured) {                                          // (Quagmire 3) the three characters' versions of this sheet
+            std::vector<Uint8> hb = asWas;                         // Hum-Bot: grey (the robot sheet and lives icon: below)
+            if (!std::strcmp(a.name, "arm")) for (size_t k = 0; k + 3 < hb.size(); k += 4) { int l = (hb[k] * 30 + hb[k + 1] * 59 + hb[k + 2] * 11) / 100; hb[k] = hb[k + 1] = hb[k + 2] = (Uint8)l; }
+            if (!std::strcmp(a.name, "robot") || !std::strcmp(a.name, "misc")) for (int j2 = 0; j2 < kQuagArtCount; j2++) {
+                const ArtSheet& qa = kQuagArtSheets[j2]; const bool rob = !std::strcmp(a.name, "robot");
+                if (std::strcmp(qa.name, rob ? "hbot" : "hbicon")) continue;
+                std::vector<Uint8> qp((size_t)qa.w * qa.h * 4); size_t qo = 0;
+                for (unsigned k = 0; k + 4 < qa.len && qo < qp.size(); k += 5)
+                    for (int n = 0; n < qa.rle[k] && qo < qp.size(); n++) { qp[qo] = qa.rle[k + 1]; qp[qo + 1] = qa.rle[k + 2]; qp[qo + 2] = qa.rle[k + 3]; qp[qo + 3] = qa.rle[k + 4]; qo += 4; }
+                const int ox = rob ? 0 : 4;                        // (the icon goes where Sammy's is: misc 4,0)
+                for (int y = 0; y < qa.h && y < a.h; y++) for (int x = 0; x < qa.w && x + ox < a.w; x++)
+                    std::memcpy(&hb[((size_t)y * a.w + x + ox) * 4], &qp[((size_t)y * qa.w + x) * 4], 4);
+            }
+            const std::vector<Uint8>* vs[3] = {&px, &asWas, &hb};
+            for (int c = 0; c < 3; c++) {
+                charTex[c][i] = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a.w, a.h);
+                if (!charTex[c][i]) continue;
+                SDL_UpdateTexture(charTex[c][i], nullptr, vs[c]->data(), a.w * 4);
+                SDL_SetTextureBlendMode(charTex[c][i], SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(charTex[c][i], SDL_ScaleModeNearest);
+            }
+        }
         SDL_SetTextureBlendMode(tex[i], SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(tex[i], SDL_ScaleModeNearest);
         tw[i] = a.w; th[i] = a.h;
@@ -286,6 +314,14 @@ void Look::wall(const Wall& w, int tiles, Uint8 a) {
     int my = std::max((t + b) / 2, b - 30);                       // (Quagmire 3) a locked wall wears a lock, a target gate a target: low on it, in sight
     if (w.lock == 1) piece(sheet("padlock"), mkRect(0, 0, 9, 12), mkRect(x - 1, my - 6, x + 8, my + 6), a);
     else if (w.lock == 2) piece(sheet("target"), mkRect(0, 0, 14, 14), mkRect(x - 1, my - 5, x + 9, my + 5), a);
+    else if (w.lock == 3) {                                       // an enemy gate wears a little skull
+        static const char* kSkull[] = {".#######.", "#########", "##..#..##", "##..#..##", "#########", "####.####", ".#######.", "..#.#.#..", "..#####.."};
+        for (int yy = 0; yy < 9; yy++) for (int xx = 0; xx < 9; xx++) {
+            char c = kSkull[yy][xx]; int px = x - 1 + xx, py = my - 4 + yy;
+            if (c == '#') { SDL_SetRenderDrawColor(r, 236, 230, 214, a); SDL_RenderDrawPoint(r, px, py); }
+            else { SDL_SetRenderDrawColor(r, 30, 22, 20, a); if (yy >= 2 && yy <= 3 && xx >= 2 && xx <= 6 && xx != 4) SDL_RenderDrawPoint(r, px, py); }
+        }
+    }
 }
 // (Quagmire 3) a carousel's hub and spokes, drawn behind its platforms (only drawn: nothing collides with them). ends:
 // where each platform's middle is now

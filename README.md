@@ -155,6 +155,43 @@ of their own so they never cut off Sammy's sounds; each plays up to 4% higher or
 one. A soft step as it crouches, a call as it leaps, a thud as it lands, a call with its taunt, a footstep as each
 stride lands while it shuffles in, and a call with each kick or chop. Struck, it makes Sammy's own foe-hit sound.
 
+## Lock sounds, mines and the top aim (Quagmire 3's own)
+
+Three recorded sounds (src/lock_sounds.inc, 24 kHz, played like the ninja's): 485 when a code lock's code goes in right
+or a target gate opens (Sammy played 431 for the code), 486 when Sammy picks up a key, 487 when a key opens its wall
+(Params::lockFx). Every mine kills (Params::mineKills; Sammy's small mine halved his health). The aim stops at band 2,
+straight up: Sammy's band 1, past it, leaned forward again, so the stick's top was a little off vertical.
+
+## Feel fixes (Quagmire 3's own)
+
+- A jump tap while Sammy brakes, turns round or sets off on a roll is kept and done as soon as he can (Params::jumpHold:
+  6 ticks of braking; through the turn and the roll's start). Sammy dropped it, and a roll took it only if the key was
+  still down. From standing idle it is as Sammy.
+- Flying with the rotor, unused trapdoor slots no longer stop him (Params::trapFix): Sammy kept them at x 0, invisible
+  walls at x -12 and 26 at the height of every platform (on the wide screen, the stop just left of the old 4:3 edge).
+- No bonus flyer (Params::noFlyer): Sammy's flew across now and then with a low chime (444); ours was never drawn.
+- Bats drain half as fast again (Params::batHurt 2: 45 a second; Sammy's 30), zombies 15 a second (was 7.5).
+- The angel's cry is at half, her singing at 1.6.
+- The exit blur starts as Sammy is all but gone (his beam's 41st step of 50) and ends as he goes through: no pause.
+
+## The enemy gate, the code's draw, the ninja's X (Quagmire 3's own)
+
+- An enemy gate (`wall ... enemies`; editor: Shift+X on a wall goes plain, locked, target gate, enemy gate; it wears a
+  little skull) opens when every enemy that can be put down for good is gone: somersaulters, wizards, bats, lancers,
+  red demons, turrets, shadows, ninjas, the gold ninja, red twins and blue hunters. Others (spikes, crushers, the white
+  twin, zombies, the angel...) don't count. In the campaign: 039, before the exit.
+- The code lock's code is drawn really at random each time a level starts (Params::lockRandom), keeping the level's
+  code length and kinds. Sammy drew it from his own random numbers, which start the same way each level, so each
+  level's code never changed (019's was always the same pair).
+- As the ninja, X on his feet turns him back into Sammy (at the exit, X still leaves by it).
+
+## Characters (Quagmire 3's own)
+
+The Switch menu's **Character** goes round Sammy 2026 (Quagmire 3's colours, the default), Sammy Original (Sammy's own
+colours) and Hum-Bot (the first Quagmire's grey robot: its sheet, tools/art/humbot_robot.png, is laid out frame for
+frame as Sammy's, so it plays the same). It changes his frames, his raised arm and the lives counter's icon; it is kept
+with the other settings. The twins and the blue hunter look as they always have.
+
 ## Music (Quagmire 3's own)
 
 The title theme plays on the title screen and its menus. It plays through from its beginning; 2.4 s before its end

@@ -104,7 +104,7 @@ OrigLevel buildOrig(const Level& L, int lvl) {
     for (size_t i = 0; i < L.walls.size(); i++) {
         const Wall& w = L.walls[i];
         if (i >= (size_t)kMaxWalls) { problem("more than 8 walls"); break; }
-        if (w.lock) problem(w.lock == 1 ? "a locked wall (Quagmire 3's own)" : "a target gate (Quagmire 3's own)");
+        if (w.lock) problem(w.lock == 1 ? "a locked wall (Quagmire 3's own)" : w.lock == 2 ? "a target gate (Quagmire 3's own)" : "an enemy gate (Quagmire 3's own)");
         e.word((int)i + 1); e.word(R(w.top)); e.word(R(w.bot)); e.word(R(w.x)); e.byte(w.style ? 1 : 0); e.call(J_WALL);
     }
     for (size_t i = 0; i < L.bars.size(); i++) {

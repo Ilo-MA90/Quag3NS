@@ -22,6 +22,17 @@ struct Params {
     float boostSec = 6.0f;    // how long the boost item holds top speed
     float coyote = 0;         // frames after rolling off a ramp lip in which a jump still counts (0: none, exactly as Sammy)
     int ammoMax = 20;         // (Quagmire 3) the most rocks Sammy can carry: Sammy's own is 20; the game itself sets 10
+    bool lockRandom = false;  // (Quagmire 3) the code lock's code is new each time a level starts (Sammy drew it from his own
+                              // random numbers, which start the same way each level: the same code every time)
+    bool noFlyer = false;     // (Quagmire 3) no bonus flyer (Sammy's crossed the screen now and then, with its chime, 444)
+    int jumpHold = 0;         // (Quagmire 3) ticks a jump tap is kept while he brakes or turns round, done when he can (Sammy's: 0,
+                              // dropped; and setting off on a roll, his took it only if the key was still down when the roll got going)
+    bool trapFix = false;     // (Quagmire 3) flying, only real trapdoors' edges stop him (Sammy also stopped at an unused
+                              // trapdoor slot's, at x 0: invisible walls at x -12 and 26, at the height of every platform)
+    int batHurt = 1;          // (Quagmire 3) a bat's touch: 1, Sammy's 1 a tick (30 a second); 2, half as much again
+    bool mineKills = false;   // (Quagmire 3) the small mine's blast kills too (Sammy's halved his health)
+    bool lockFx = false;      // (Quagmire 3) its own sounds for a lock: 485 a switch code or target gate opening, 486 a key
+                              // picked up, 487 a key opening its wall (Sammy's own: false, his 431 for the switch code)
     int barHold = 0;          // (Quagmire 3) ticks (30 a second) after catching a bar in which he can't let go or jump off it,
                               // nor roll off its end; and he lets go only on a fresh press, not a held key. Sammy's own is 0
     int pickReach = 2;        // (Quagmire 3) px either side of Sammy's box in which Q / X picks an item up. Sammy's own is
@@ -210,6 +221,8 @@ struct Sammy {
     float shotPower = 0;                 // (Quagmire 3) Input::power, as it is this tick
     float mult = 1, fracX = 0;             // Quagmire 3's speed (a multiple of Sammy's 4 px a tick)
     bool kUp = false, kLeft = false, kRight = false, kDown = false, qJump = false, qFire = false, qRotor = false, qHat = false;
+    bool lockFresh = false;                  // (Quagmire 3) the code lock's code drawn again at random (lockRandom) for this go
+    int jumpQ = 0;                           // (Quagmire 3) a jump tap he couldn't act on yet (braking, turning, setting off): ticks it waits
     int barLock = 0; bool barFresh = true;   // (Quagmire 3) ticks left that he holds on to a caught bar; keys let go since
     bool stackJunk = false;                // the roll's buffered jump call leaves part of an address where the bar edge check answers
     Shot thrown{};                         // the rock as it left his hand (before anything moves him later in the tick)
@@ -262,7 +275,8 @@ struct Sammy {
     struct GhostRock { QR r; int dx, dy, age; }; std::vector<GhostRock> ghostRocks;
     std::vector<int> foeBorn;                // (Ninja El) the tick each enemy came in
     int slowT = 0; float slowCarry = 0;
-    int keys = 0; bool gateOpen = false;     // (Quagmire 3) keys he carries; the target gates have opened
+    int keys = 0; bool gateOpen = false, foeGateOpen = false;   // (foeGateOpen: the enemy gates have opened)
+       // (Quagmire 3) keys he carries; the target gates have opened
     // (Quagmire 3, as in Sammy) the start teleporter takes him back a level: allowed (not on level 1 or a checkpoint
     // level: the app says), and taken (he went in it: like `won`, but back)
     bool backOK = false, wentBack = false;      // (Quagmire 3) a zombie's touch: ticks he stays slowed (steps and jumps half as far)   // a puff of smoke as he changes (frames left, where)
