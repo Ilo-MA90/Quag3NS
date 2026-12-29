@@ -40,18 +40,19 @@ static std::string num(float v) {
     return b;
 }
 static const char* kItemNames[ITEM_TYPES] = {"boost", "fuel", "health", "poison", "ammo5", "ammo3", "fullhealth", "life", "points",
-                                             "deadly", "halfscore", "zeroscore", "invincible", "scroll", "key", "sniper", "scope"};
-static const int kItemNo[ITEM_TYPES] = {0, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 0, 0, 0, 0};
+                                             "deadly", "halfscore", "zeroscore", "invincible", "scroll", "key", "sniper", "scope", "ammo10"};
+static const int kItemNo[ITEM_TYPES] = {0, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 0, 0, 0, 0, 0};
 int sammyItemNo(int type) { return type >= 0 && type < ITEM_TYPES ? kItemNo[type] : 0; }
 const char* itemLabel(int type) {
     static const char* n[ITEM_TYPES] = {"Boost", "Fuel can", "Potion: health +60", "Potion: health -45", "Ammo +5", "Ammo +3", "Potion: full health",
-                                        "Potion: extra life", "Potion: 5000 points", "Potion: deadly", "Potion: halves score", "Potion: score to 0", "Invincibility", "Ninja scroll", "Key", "Sniper rifle", "Scope"};
+                                        "Potion: extra life", "Potion: 5000 points", "Potion: deadly", "Potion: halves score", "Potion: score to 0", "Invincibility", "Ninja scroll", "Key", "Sniper rifle", "Scope", "Ammo +10"};
     return type >= 0 && type < ITEM_TYPES ? n[type] : "";
 }
 const char* itemAbout(int type) {
     switch (type) {
     case ITEM_FUEL: return "450 gas for the rotor";
-    case ITEM_AMMO5: case ITEM_AMMO3: return "rocks to throw (20 at most)";
+    case ITEM_AMMO5: case ITEM_AMMO3: return "rocks to throw (10 at most in Quagmire 3; 20 in Sammy)";
+    case ITEM_AMMO10: return "Quagmire 3's own: 10 rocks to throw (10 at most: a full load); looks like ammo 5's rocks";
     case ITEM_INVINCIBLE: return "nothing hurts him for a while";
     case ITEM_BOOST: return "top speed for a few seconds (momentum on)";
     case ITEM_SCROLL: return "Quagmire 3's own: he is the ninja for 30 seconds (comes back if he dies)";
@@ -906,7 +907,7 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
         if (!blue && !ghost && s.lockOn && s.lockT == 0 && t.lockT == 1 && t.lockBtn > 0) { s.lockT = 1; s.lockBtn = t.lockBtn; }   // he pressed a lock button
         if (!blue && !ghost && t.pickNow && t.pickItem >= 0 && !t.twinZap) {  // bent down: the item is used up, on him
             size_t q = (size_t)t.pickItem; int type = 0;
-            if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST && L.items[q].type != ITEM_SCROLL && L.items[q].type != ITEM_KEY && L.items[q].type != ITEM_SNIPER && L.items[q].type != ITEM_SCOPE) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
+            if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST && L.items[q].type != ITEM_SCROLL && L.items[q].type != ITEM_KEY && L.items[q].type != ITEM_SNIPER && L.items[q].type != ITEM_SCOPE && L.items[q].type != ITEM_AMMO10) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
             else if (q - L.items.size() < s.drops.size()) { auto& d = s.drops[q - L.items.size()]; if (d.on) { d.on = false; type = d.type; } }
             if (type == 2 || type == 9) { t.twinZap = true; t.health = 0; t.stunT = 0; s.sounds.push_back(409); }   // poison / the deadly bottle: he dies
             else if (type) s.sounds.push_back(412);                 // anything else does nothing for him: it's just gone
@@ -1248,6 +1249,7 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
                     else if (L.items[k].type == ITEM_KEY) { s.keys++; s.sounds.push_back(gLockFx ? 486 : 431); }   // (Quagmire 3: a key)
                     else if (L.items[k].type == ITEM_SNIPER) { s.sniper = true; s.sounds.push_back(486); }      // (Quagmire 3: the sniper rifle)
                     else if (L.items[k].type == ITEM_SCOPE) { s.scope = true; s.sounds.push_back(486); }        // (and the scope)
+                    else if (L.items[k].type == ITEM_AMMO10) { s.ammo = std::min(gAmmoMax, s.ammo + 10); s.sounds.push_back(412); }   // (10 rocks, as ammo 5 gives 5)
                     else pickUp(s, sammyItemNo(L.items[k].type));            // (Sammy's own items, as he has them)
                 }
             } else if (k - L.items.size() < s.drops.size()) {

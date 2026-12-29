@@ -190,7 +190,7 @@ bool init() {
     return true;
 }
 static constexpr float kAngelCryGain = 0.5f, kAngelSingGain = 1.6f;
-static constexpr float kJingleGain = 0.32f, kKeyGain = 0.5f;      // (Quagmire 3) the jingle (485) and the key picked up (486): quieter   // (Quagmire 3) the angel: her cry quieter, her singing louder
+static constexpr float kJingleGain = 0.32f, kKeyGain = 0.25f;     // (Quagmire 3) the jingle (485) and the key picked up (486): quieter   // (Quagmire 3) the angel: her cry quieter, her singing louder
 void play(int id) {
     const bool ifFree = (id & (1 << 16)) != 0, ifQuiet = (id & (1 << 17)) != 0; id &= 0xFFFF;
     if ((id >= 470 && id <= 478) || (id >= 480 && id <= 499)) {   // (Quagmire 3: a ninja's, a zombie's, the locks', the angel's)

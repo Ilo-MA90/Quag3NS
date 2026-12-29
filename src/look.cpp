@@ -419,12 +419,12 @@ void Look::item(const Item& it, Uint8 a) {
     if (it.type == ITEM_SNIPER) { QR b = itemBox(it); int cx = (b.l + b.r) / 2; piece(sheet("sniper"), mkRect(0, 0, 17, 7), mkRect(cx - 8, b.b - 7, cx + 9, b.b), a); return; }
     if (it.type == ITEM_SCOPE) { QR b = itemBox(it); int cx = (b.l + b.r) / 2; piece(sheet("scope"), mkRect(0, 0, 15, 7), mkRect(cx - 7, b.b - 7, cx + 8, b.b), a); return; }
     if (it.type == ITEM_SCROLL) { QR b = itemBox(it); piece(sheet("scroll"), mkRect(0, 0, 7, 13), mkRect(b.l, b.b - 13, b.l + 7, b.b), a); return; }   // (Quagmire 3)
-    int n = sammyItemNo(it.type); if (!n) n = 13;                   // (the boost: Sammy's potion bottle, for now)
+    int n = sammyItemNo(it.type); if (it.type == ITEM_AMMO10) n = 3; if (!n) n = 13;   // (the boost: Sammy's potion bottle, for now; 10 rocks: ammo 5's bottle)
     int sh; QR src; if (!itemPicture(n, sh, src)) return;
     QR b = itemBox(it); piece(sh, src, mkRect(b.l, b.b - (src.b - src.t), b.l + (src.r - src.l), b.b), a);
 }
 void Look::itemIcon(int type, float x, float y, float w, float h) {
-    int n = sammyItemNo(type); if (!n) n = 13;
+    int n = sammyItemNo(type); if (type == ITEM_AMMO10) n = 3; if (!n) n = 13;
     int sh; QR src; if (!itemPicture(n, sh, src) || sh < 0) return;
     if (type == ITEM_SCROLL) { sh = sheet("scroll"); src = mkRect(0, 0, 7, 13); if (sh < 0) return; }
     if (type == ITEM_KEY) { sh = sheet("key"); src = mkRect(0, 0, 13, 7); if (sh < 0) return; }

@@ -206,6 +206,25 @@ next level (losing a life keeps them), each shown on the status bar beside the k
   turns to face it; without it, the stick's left/right still sets shot power, which the scope's arc follows.
 - The laser and the scope line show only while his arm is up to throw: not while rolling, and not with no rocks left.
 
+## 10 rocks (Quagmire 3's own)
+
+`item ammo10 x y`: 10 rocks to throw, as ammo 5 gives 5 (Quagmire 3 carries 10 at most, so it's a full load), and drawn as ammo 5's pile of rocks. In
+the editor's Items palette as "ammo 10". Level 5 (Firearms Training) has it, and the scope.
+
+## Steam Deck
+
+The Steam Deck build is the Switch's game for Linux: `-DQ3_DECK`, built on Linux against SDL2 (the Deck provides it),
+e.g. `g++ -O2 -std=c++17 -DQ3_DECK src/app.cpp src/gfx.cpp src/look.cpp src/world.cpp src/sammy.cpp src/enemies.cpp
+src/selftest.cpp src/sound.cpp src/original.cpp -o quagmire3 -lSDL2 -static-libstdc++ -static-libgcc` (it needs glibc
+2.38 or newer). It runs full screen (`Q3_WINDOWED=1` for a window), with the Switch's title, menus and campaign. The
+controls are read every frame as a game controller and turned into the Switch's buttons by their letters: A, B, X, Y
+the same; L1 / R1 / L2 / R2 for L / R / ZL / ZR; Menu for +, View for -; the sticks and their clicks the same. On
+screen the Switch's button names become the Deck's (R2, Menu, View...; `D()` in app.cpp), and the menu says DECK.
+The Deck's 16:10 screen: the 16:9 picture fills its height and loses a little of its sides (the level is all there);
+the level box comes in from the cut edge. Saves go in Documents/Quagmire 3. It must be started from Steam ("Add a
+Non-Steam Game"), so that Steam Input gives the game the Deck's controls (and Steam's SDL). HOW-TO-INSTALL.txt in
+the Deck zip has the steps.
+
 ## Training (Quagmire 3's own)
 
 Levels numbered **900 and up** in the levels folder are the training levels: `tools/make_campaign.py` puts them in a
@@ -228,10 +247,9 @@ these two; they show as a little speech box, "i" or "!"):
   [throw] [aim] [power] [action] [rotor] [sniperaim] [pause] [menu].
 - They work in any level, so the main game can use them too. Sammy has no such signs (the "As in Sammy?" panel says so).
 
-The 27 lessons (900-926): Portal to Portal, Stopping and Turning, Jumping, Ladders, Mind the Drop, Picking Things Up,
-Lifts, Bars, Throwing, Shot Power, Meanies, Lock and Key, The Code Lock, The Rotor, Trapdoors, Carousels, Teleporters,
-Bats and Mines, Clear the Way, The Ninja Scroll, The Scope, The Sniper, Questions, Rising Acid, The Red Twin, The Blue
-Hunter, Graduation. All flat floors; where a miss could happen there's a safe floor below and a ladder back up. Each
+The 15 lessons (900-914): Portal to Portal, Jumping, Ladders, Mind the Drop, Picking Things Up, Lifts, Bars, Throwing,
+Shot Power (with the scope), Meanies, Lock and Key, The Code Lock, The Rotor, Traps, Teleporters. Just the basics:
+the later surprises are left for the game. All flat floors; where a miss could happen there's a safe floor below and a ladder back up. Each
 was played through in the real game (the search, or the scripted presses).
 
 ## Music (Quagmire 3's own)

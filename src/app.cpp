@@ -39,6 +39,17 @@ static const CampaignLevel kTraining[] = {{"", ""}}; static const int kTrainingC
 #include "campaign_levels.inc"
 #define GAME_NAME "Quagmire 3"
 #endif
+// (Quagmire 3) the Steam Deck build (-DQ3_DECK, on Linux): the Switch's game, with the Deck's own button names
+#ifdef Q3_DECK
+static std::string D(std::string t) {
+    static const char* sw[][2] = {{"ZR / R / ZL / L", "R2 / R1 / L2 / L1"}, {"Press + ", "Press Menu "}, {"+: pause", "Menu: pause"},
+                                  {"-: menu", "View: menu"}, {"A / B / -: back", "A / B / View: back"}, {"B / -: back", "B / View: back"}};
+    for (auto& r : sw) for (size_t i; (i = t.find(r[0])) != std::string::npos;) t.replace(i, strlen(r[0]), r[1]);
+    if (t == "+") return "Menu button"; if (t == "-") return "View button"; if (t == "ZR") return "R2";
+    return t; }
+#else
+static const std::string& D(const std::string& t) { return t; }
+#endif
 // (a path "campaign:NNN" is one of the game's own levels, inside the program)
 static std::string readFile(const fs::path& p) {
     const std::string n = p.string();
@@ -99,7 +110,7 @@ struct App {
     int enemyType = 3;                                     // enemy the Enemies tool places
     int itemType = ITEM_HEALTH;                            // item the Items tool places
     static constexpr int kItemPalette[] = {ITEM_HEALTH, ITEM_FULLHEALTH, ITEM_LIFE, ITEM_POINTS, ITEM_POISON, ITEM_DEADLY, ITEM_HALFSCORE,
-                                           ITEM_ZEROSCORE, ITEM_AMMO5, ITEM_AMMO3, ITEM_FUEL, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY, ITEM_SNIPER, ITEM_SCOPE};
+                                           ITEM_ZEROSCORE, ITEM_AMMO5, ITEM_AMMO3, ITEM_AMMO10, ITEM_FUEL, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY, ITEM_SNIPER, ITEM_SCOPE};
     static constexpr int kItemPaletteN = (int)(sizeof kItemPalette / sizeof kItemPalette[0]);
     Uint32 lastClickT = 0; float lastClickX = -99, lastClickY = -99;
     bool renaming = false; std::string nameEdit; int signEdit = -1;   // signEdit: the sign whose message is being typed
@@ -107,6 +118,7 @@ struct App {
     // play
     bool playing = false; Sammy sam; Input held; bool jumpQ = false, rotorQ = false, fireQ = false, hatQ = false; int deadT = 0, playFrames = 0;
     float snAng = 0; bool snAngSet = false;                 // (Quagmire 3) the sniper's aim, any angle
+    static constexpr int kPadStartAim = 8;                          // (Quagmire 3) the right stick's aim at a level's start: his arm forward, the shot a little up
     float padAim = kAimLevel; bool padAiming = false; float padStickY = 0, padStickX = 0; bool trigHeld = false;   // controller aim (right stick), stays where it is left
     SDL_Cursor* crossCursor = nullptr; SDL_Cursor* arrowCursor = nullptr;
     std::vector<Vec2> lastTrail; std::string lastResult;
@@ -345,7 +357,8 @@ struct App {
         { std::string here = cur >= 0 && cur < (int)files.size() ? files[cur].string() : std::string();   // (a new visit: its messages again)
           if (!switchUI || here != msgFor) { msgSeen.assign(L.signs.size(), 0); msgFor = here; } msgHold = 0; }
         sam = newSammy(L, at); playing = true; deadT = 0; playFrames = 0; held = Input(); jumpQ = rotorQ = fireQ = hatQ = false; padHatHeld = false; padAiming = false; signKey = 0; signClick = false; signPad = 255; quizSel = 0; quizRows.clear();
-        if (switchUI) { padAiming = true; padAim = (float)sam.aim; nxLogical = 0; }   // (no pointer: the right stick aims, from Sammy's own start)
+        if (switchUI) { padAiming = true; padAim = (float)kPadStartAim; nxLogical = 0; }   // (no pointer: the right stick aims; Quagmire 3: from forward, a little up,
+                                                                                        //  not Sammy's own start, his arm straight up)
         sam.backOK = !training && !L.survival && cur > 0 && cur % 5 != 0 && cur < (int)files.size();   // (back a level by the start teleporter, as in Sammy: not
                                                                                       //  from level 1 or a checkpoint level, 6, 11 ...)
         if (crossCursor) SDL_SetCursor(crossCursor);
@@ -1018,6 +1031,10 @@ struct App {
     // (Quagmire 3) training: the levels numbered 900 and up, played in order from the title menu's Training page; lives
     // never run out; the furthest lesson reached is kept in training.txt; the last one goes back to the title
     bool training = false; int trainBest = 1; std::vector<fs::path> trainFiles;
+    // (Quagmire 3) the first Start: Training Mode or a new game? Asked once, until one is chosen (start-choice.txt), and
+    // only with nothing played yet
+    fs::path nxChosePath() const { return home / "start-choice.txt"; }
+    bool nxAskStart() const { std::error_code ec; return !trainFiles.empty() && bestLevel <= 1 && trainBest <= 1 && !fs::exists(nxChosePath(), ec); }
     fs::path nxTrainPath() const { return home / "training.txt"; }
     std::string trainName(int i) const {                            // a lesson's name: its level's name line
         std::istringstream in(readFile(trainFiles[i])); std::string ln;
@@ -1088,7 +1105,7 @@ struct App {
             if (!down) return;
             const int was[4] = {page, mainSel, lvlSel, (int)menuOpen};
             menuButton(b);
-            if (!menuOpen && campaign && playing && (was[0] == 1 || was[0] == 3)) return;   // (a game started from Level Select: the Start sound plays)
+            if (!menuOpen && campaign && playing && (was[0] == 1 || was[0] == 3 || was[0] == 4)) return;   // (a game started from Level Select: the Start sound plays)
             if (quitSting) { quitSting = false; return; }                // (the sting instead of the click)
             if (b == NB_A || b == NB_PLUS) Sound::playClick(true);
             else if (page != was[0] || mainSel != was[1] || lvlSel != was[2] || (int)menuOpen != was[3]) Sound::playClick(false);
@@ -1100,6 +1117,13 @@ struct App {
         {
             std::vector<int> it = nxItems();
             if (page == 2) { if (b == NB_A || b == NB_B || b == NB_MINUS) page = 0; return; }
+            if (page == 4) {                                        // the first Start: Training Mode, or Start New Game
+                if (b == NB_DU || b == NB_SU || b == NB_DD || b == NB_SD) mainSel = 1 - std::max(0, std::min(1, mainSel));
+                else if (b == NB_B || b == NB_MINUS) { menuOpen = false; page = 0; }
+                else if (b == NB_A || b == NB_PLUS) { std::ofstream(nxChosePath()) << (mainSel == 0 ? "training" : "game") << "\n";
+                                                      menuOpen = false; page = 0; if (mainSel == 0) nxStartTraining(1); else nxStartCampaign(1); }
+                return;
+            }
             if (page == 1 || page == 3) {                           // Level Select: the checkpoints reached (columns of 10); Training: the lessons reached
                 std::vector<int> cp; if (page == 3) for (int l = 1; l <= trainBest; l++) cp.push_back(l); else cp = nxCheckpoints();
                 int n = (int)cp.size();
@@ -1141,7 +1165,8 @@ struct App {
         }
         if (!playing && nxMode == 0) {                              // the title screen: + (or A) starts a new game
             if (!down) return;
-            if (b == NB_PLUS || b == NB_A) nxStartCampaign(1);
+            if ((b == NB_PLUS || b == NB_A) && nxAskStart()) { menuOpen = true; page = 4; mainSel = 0; Sound::playClick(true); }   // (the first time: which way in?)
+            else if (b == NB_PLUS || b == NB_A) nxStartCampaign(1);
             else if (b == NB_MINUS) { menuOpen = true; page = 0; mainSel = 0; Sound::playClick(false); }
             return;
         }
@@ -1186,6 +1211,31 @@ struct App {
         for (int i = 0; i < 9; i++) if (ch & (1u << i)) padButton(code[i], (now >> i) & 1);
     }
     void switchPoll() {                                             // the Joy-Cons, read every frame
+#ifdef Q3_DECK
+        // (the Steam Deck: its controls as a game controller, each button by its label: A, B, X, Y as on the Switch;
+        // L1 / R1 / L2 / R2 for L / R / ZL / ZR; Menu for +, View for -; the sticks and their clicks the same)
+        if (!pad) return;
+        Uint32 now = 0;
+        static const struct { int sdl, nb; } kMap[] = {{SDL_CONTROLLER_BUTTON_A, NB_A}, {SDL_CONTROLLER_BUTTON_B, NB_B}, {SDL_CONTROLLER_BUTTON_X, NB_X},
+            {SDL_CONTROLLER_BUTTON_Y, NB_Y}, {SDL_CONTROLLER_BUTTON_LEFTSTICK, NB_LSTICK}, {SDL_CONTROLLER_BUTTON_RIGHTSTICK, NB_RSTICK},
+            {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, NB_L}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, NB_R}, {SDL_CONTROLLER_BUTTON_START, NB_PLUS},
+            {SDL_CONTROLLER_BUTTON_BACK, NB_MINUS}, {SDL_CONTROLLER_BUTTON_DPAD_LEFT, NB_DL}, {SDL_CONTROLLER_BUTTON_DPAD_UP, NB_DU},
+            {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, NB_DR}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, NB_DD}};
+        for (auto& m : kMap) if (SDL_GameControllerGetButton(pad, (SDL_GameControllerButton)m.sdl)) now |= 1u << m.nb;
+        if (SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16000) now |= 1u << NB_ZL;
+        if (SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16000) now |= 1u << NB_ZR;
+        auto ax = [&](SDL_GameControllerAxis a) { return SDL_GameControllerGetAxis(pad, a) / 32767.f; };
+        float lx = ax(SDL_CONTROLLER_AXIS_LEFTX), ly = ax(SDL_CONTROLLER_AXIS_LEFTY);
+        if (lx < -0.5f) now |= 1u << NB_SL;
+        if (lx > 0.5f) now |= 1u << NB_SR;
+        if (ly < -0.6f) now |= 1u << NB_SU;
+        if (ly > 0.6f) now |= 1u << NB_SD;
+        float ry = ax(SDL_CONTROLLER_AXIS_RIGHTY); padStickY = (std::fabs(ry) < 0.2f || paused || menuOpen) ? 0 : ry;
+        { float rx = ax(SDL_CONTROLLER_AXIS_RIGHTX); padStickX = (paused || menuOpen) ? 0 : rx; }
+        Uint32 ch = now ^ padHeld;
+        for (int b = 0; b < 20; b++) if (ch & (1u << b)) { bool d = (now >> b) & 1; padHeld = d ? (padHeld | (1u << b)) : (padHeld & ~(1u << b)); switchButton(b, d); }
+        nxAfterButtons();
+#else
         if (!joy) return;
         Uint32 now = 0;
         for (int i = 0; i < 16 && i < SDL_JoystickNumButtons(joy); i++) if (SDL_JoystickGetButton(joy, i)) now |= 1u << i;
@@ -1199,6 +1249,7 @@ struct App {
         Uint32 ch = now ^ padHeld;
         for (int b = 0; b < 20; b++) if (ch & (1u << b)) { bool d = (now >> b) & 1; padHeld = d ? (padHeld | (1u << b)) : (padHeld & ~(1u << b)); switchButton(b, d); }
         nxAfterButtons();
+#endif
     }
     void nxAfterButtons() { if (playing && !menuOpen && !paused && goT == 0) nxGameKeys(); }
     void nxVideo(bool first) {                                      // docked 1920x1080, handheld 1280x720 (checked twice a second)
@@ -1235,8 +1286,10 @@ struct App {
             if (nxMotion) look.bgMotion(L.background, SDL_GetTicks() / 1000.0f, 0, SDL_Rect{0, 0, kCanvasW, kLevelH});
             SDL_Rect lv{kSideX, 0, kLevelW, kLevelH}; SDL_RenderCopy(ren, look.screen, nullptr, &lv);
         }
-        if (playing) drawLevelBox(14 - 4, 10 - 4);                  // the level box: in the screen's top left corner (14, 10), not the level's
         float s = (float)oh / kLevelH; SDL_FRect dst{(ow - kCanvasW * s) / 2, 0, kCanvasW * s, (float)oh};
+        // the level box: in the screen's top left corner (14, 10), not the level's (on a screen narrower than 16:9, the
+        // Steam Deck's 16:10, the picture's sides go past the screen's: the box comes in by as much)
+        if (playing) drawLevelBox(14 - 4 + (dst.x < 0 ? (int)std::ceil(-dst.x / s) : 0), 10 - 4);
         SDL_Texture* src = canvas;
         int K = std::max(1, (int)std::ceil(s - 0.01f));
         if (nxFilter == 1 || nxScan > 0) {                           // Sharp (and scanlines): whole-number enlargement first
@@ -1273,10 +1326,11 @@ struct App {
         else
 #endif
         if (page == 2) ctl = {{"D-pad / left stick", "move, down = duck"}, {"Up or Y", "climb ladders; fly up with the rotor"}, {"A or B", "jump"},
-                              {"X", "teleporters, signs, buttons, pick up, bars"}, {"L3 (press left stick)", "rotor (helicopter hat) out / away"}, {"Right stick up/down", "aim (stays where you leave it)"},
+                              {"X", "teleporters, signs, buttons, pick up, bars"}, {"L3 (press left stick)", "rotor out / away"}, {"Right stick up/down", "aim (stays where you leave it)"},
                               {"Right stick left/right", "shot power (the way you face = further)"},
                               {"ZR / R / ZL / L", "throw (hold to keep throwing)"}, {"+", "pause"}, {"-", "this menu"}};
         else if (page == 1) { for (int l : nxCheckpoints()) { char b[40]; snprintf(b, sizeof b, l == 1 ? "Level 1  (new game)" : "Level %d", l); items.push_back(b); } }
+        else if (page == 4) items = {"Training Mode", "Start New Game"};
         else if (page == 3) { for (int l = 1; l <= trainBest && l <= (int)trainFiles.size(); l++) { std::string nm = trainName(l - 1); items.push_back(std::to_string(l) + "  " + nm); } }
         else for (int id : nxItems()) items.push_back(id == 0 ? "Resume" : id == 1 ? "Level List" : id == 7 ? "Level Select" : id == 12 ? "Training" : id == 8 ? "My Levels" : id == 9 ? "Return to Title"
                                         : id == 2 ? (nxSound ? "Sound:  On" : "Sound:  Off")
@@ -1289,12 +1343,24 @@ struct App {
         float rowH = 31 * k, head = 70 * k, foot = 38 * k, w = (page == 2 ? 640 : page == 3 ? (cols >= 3 ? 1000 : cols == 2 ? 760 : 420) : page == 1 && cols >= 3 ? 760 : page == 1 && cols == 2 ? 560 : 380) * k, h = head + foot + rows * rowH;
         float cx = W / 2, cy = H / 2, x0 = cx - w / 2, y0 = cy - h / 2;
         nxPanel(cx, cy, w, h);
-        if (page == 2 || page == 1 || page == 3) { const char* tt = page == 2 ? "CONTROLS" : page == 3 ? "TRAINING" : "LEVEL SELECT"; float tw = g.textWidth(tt, 26 * k, true); g.text(tt, cx - tw / 2, y0 + 16 * k, 26 * k, rgb(0x9B2257), true); }
-        else { float tq = g.textWidth("QUAGMIRE 3", 26 * k, true), tn = g.textWidth("NX", 15 * k, true), sx0 = cx - (tq + 8 * k + tn) / 2;
-               g.text("QUAGMIRE 3", sx0, y0 + 16 * k, 26 * k, rgb(0x9B2257), true); g.text("NX", sx0 + tq + 8 * k, y0 + 26 * k, 15 * k, rgb(0x9B2257), true); }
+        if (page == 2 || page == 1 || page == 3 || page == 4) { const char* tt = page == 2 ? "CONTROLS" : page == 3 ? "TRAINING" : page == 4 ? "WELCOME!" : "LEVEL SELECT"; float tw = g.textWidth(tt, 26 * k, true); g.text(tt, cx - tw / 2, y0 + 16 * k, 26 * k, rgb(0x9B2257), true); }
+        else { float tq = g.textWidth("QUAGMIRE 3", 26 * k, true), tn = g.textWidth(
+#ifdef Q3_DECK
+            "DECK"
+#else
+            "NX"
+#endif
+            , 15 * k, true), sx0 = cx - (tq + 8 * k + tn) / 2;
+               g.text("QUAGMIRE 3", sx0, y0 + 16 * k, 26 * k, rgb(0x9B2257), true); 
+#ifdef Q3_DECK
+               g.text("DECK", sx0 + tq + 8 * k, y0 + 26 * k, 15 * k, rgb(0x9B2257), true);
+#else
+               g.text("NX", sx0 + tq + 8 * k, y0 + 26 * k, 15 * k, rgb(0x9B2257), true);
+#endif
+ }
         float y = y0 + head;
         for (int i = 0; i < n; i++) {
-            if (page == 2) { g.text(ctl[i].first, x0 + 26 * k, y, 17 * k, rgb(0x202020), true); g.text(ctl[i].second, x0 + 26 * k + 230 * k, y, 17 * k, rgb(0x202020)); }
+            if (page == 2) { g.text(D(ctl[i].first), x0 + 26 * k, y, 17 * k, rgb(0x202020), true); g.text(ctl[i].second, x0 + 26 * k + 230 * k, y, 17 * k, rgb(0x202020)); }
             else if (grid) {                                        // columns of checkpoints (or lessons)
                 int c = i / 10, r = i % 10; float cw = (w - 20 * k) / cols, xx = x0 + 10 * k + c * cw, yy = y0 + head + r * rowH;
                 bool sel = i == lvlSel;
@@ -1309,15 +1375,15 @@ struct App {
             }
             y += rowH;
         }
-        const char* hint = page == 2 ? "A / B / -: back" : grid ? "D-pad: choose    A: play    B / -: back" : "D-pad: choose    A: select    B / -: back";
-        float hw = g.textWidth(hint, 14 * k); g.text(hint, cx - hw / 2, y0 + h - 28 * k, 14 * k, rgb(0x505050));
+        const char* hint = page == 2 ? "A / B / -: back" : page == 4 ? "D-pad: choose    A: select    B: back" : grid ? "D-pad: choose    A: play    B / -: back" : "D-pad: choose    A: select    B / -: back";
+        float hw = g.textWidth(D(hint), 14 * k); g.text(D(hint), cx - hw / 2, y0 + h - 28 * k, 14 * k, rgb(0x505050));
         float bw = g.textWidth(kBuild, 11 * k); g.text(kBuild, x0 + w - bw - 8 * k, y0 + 5 * k, 11 * k, rgb(0x707070));
     }
     void drawNxPaused() {
         const float k = u();
         g.rect(0, 0, W, H, rgb(0x000000, 120));
         float t = g.textWidth("PAUSED", 40 * k, true); g.text("PAUSED", W / 2 - t / 2, H / 2 - 40 * k, 40 * k, rgb(0xFFFFFF), true);
-        float t2 = g.textWidth("Press + to resume", 18 * k); g.text("Press + to resume", W / 2 - t2 / 2, H / 2 + 16 * k, 18 * k, rgb(0xD0D0D0));
+        float t2 = g.textWidth(D("Press + to resume"), 18 * k); g.text(D("Press + to resume"), W / 2 - t2 / 2, H / 2 + 16 * k, 18 * k, rgb(0xD0D0D0));
     }
     void drawNxGameOver() {
         const float k = u(); int a = std::min(255, goT * 255 / 30);
@@ -1375,7 +1441,7 @@ struct App {
         g.text("THE END", W / 2 - t / 2, H / 2 - 60 * k, 52 * k, rgb(0xD8DAE2, (Uint8)a), true);
         char b[64]; snprintf(b, sizeof b, "Score  %ld", sam.score);
         float t2 = g.textWidth(b, 22 * k); g.text(b, W / 2 - t2 / 2, H / 2 + 10 * k, 22 * k, rgb(0xFCF305, (Uint8)a));
-        if (endT > 90) { const char* h = "Press + for the title screen"; float t3 = g.textWidth(h, 16 * k); g.text(h, W / 2 - t3 / 2, H / 2 + 60 * k, 16 * k, rgb(0xB0B0B0)); }
+        if (endT > 90) { std::string h = D("Press + for the title screen"); float t3 = g.textWidth(h, 16 * k); g.text(h, W / 2 - t3 / 2, H / 2 + 60 * k, 16 * k, rgb(0xB0B0B0)); }
     }
     void drawMenu() {                                               // the list of levels
         const float k = u();
@@ -1665,7 +1731,7 @@ struct App {
                 bool on = kItemPalette[i] == itemType, hov = mx >= cx && my >= cy && mx < cx + cw && my < cy + ch;
                 g.roundRect(cx, cy, cw, ch, 5, on ? rgb(0x2c3242) : hov ? rgb(0x232733) : rgb(0x1d2029));
                 if (on) g.frame(cx, cy, cw, ch, C_YELLOW);
-                static const char* kShort[kItemPaletteN] = {"+60", "full", "life", "5000", "-45", "deadly", "half pts", "0 pts", "ammo 5", "ammo 3", "fuel", "invinc.", "scroll", "key", "sniper", "scope"};
+                static const char* kShort[kItemPaletteN] = {"+60", "full", "life", "5000", "-45", "deadly", "half pts", "0 pts", "ammo 5", "ammo 3", "ammo 10", "fuel", "invinc.", "scroll", "key", "sniper", "scope"};
                 static_assert(sizeof kShort / sizeof kShort[0] == kItemPaletteN, "a label for every item in the palette");
                 look.itemIcon(kItemPalette[i], cx + 3, cy + 3, cw - 6, ch - 20);
                 float tw = g.textWidth(kShort[i], 10); g.text(kShort[i], cx + (cw - tw) / 2, cy + ch - 15, 10, i < 4 ? C_GOAL : i < 8 ? C_RED : C_MUTED);
@@ -1835,7 +1901,7 @@ struct App {
             {"[jump]", "A", "Space"}, {"[throw]", "ZR", "a click"}, {"[aim]", "the right stick (up and down)", "the mouse"},
             {"[power]", "the right stick (left and right)", "a controller's right stick (left and right)"},
             {"[sniperaim]", "the right stick", "the mouse"}, {"[pause]", "+", "Esc"}, {"[menu]", "-", "Esc"}};
-        for (auto& r : sub) for (size_t p; (p = t.find(r[0])) != std::string::npos;) t.replace(p, std::strlen(r[0]), switchUI ? r[1] : r[2]);
+        for (auto& r : sub) for (size_t p; (p = t.find(r[0])) != std::string::npos;) { std::string w = switchUI ? std::string(D(r[1])) : std::string(r[2]); t.replace(p, std::strlen(r[0]), w); }
         return t;
     }
     void drawSign() {
@@ -1903,7 +1969,7 @@ struct App {
             buttons.clear();                                    // (no panel buttons while playing)
             g.clear(rgb(0x000000));
             drawField(); drawSign();
-            if (playFrames < 240) g.text(L.name + (switchUI ? "      (+: pause    -: menu)" : "      (Esc: back to the editor    R: restart    Cmd+F: full screen)"), fx + 8, fy + 6, 13, rgb(0xffffff, (Uint8)std::min(255, (240 - playFrames) * 2)));
+            if (playFrames < 240) g.text(L.name + (switchUI ? D("      (+: pause    -: menu)") : "      (Esc: back to the editor    R: restart    Cmd+F: full screen)"), fx + 8, fy + 6, 13, rgb(0xffffff, (Uint8)std::min(255, (240 - playFrames) * 2)));
             if (sam.dead) g.text("GAME OVER", fx + kLevelW * fs_ / 2 - 60, fy + kLevelH * fs_ / 2 - 20, 24, rgb(0xffff00));
             SDL_RenderPresent(ren);
             return;
@@ -1960,13 +2026,23 @@ struct App {
 #ifdef __SWITCH__
         romfsInit(); switchUI = true;
 #endif
+#ifdef Q3_DECK
+        switchUI = true;                                              // (the Steam Deck: the Switch's game)
+        SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "1");
+#endif
         if (std::getenv("Q3_SWITCHUI")) switchUI = true;
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS) != 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
         if (!getenv("Q3_SCRIPT")) Sound::init();                          // Sammy's sounds (the game runs without them too)
 #ifdef __SWITCH__
         nxVideo(true);
 #else
+#ifdef Q3_DECK
+        win = SDL_CreateWindow(GAME_NAME, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 800,
+                               std::getenv("Q3_WINDOWED") ? SDL_WINDOW_RESIZABLE : SDL_WINDOW_FULLSCREEN_DESKTOP);   // (the Deck: its whole screen)
+        SDL_ShowCursor(SDL_DISABLE);
+#else
         win = SDL_CreateWindow(GAME_NAME, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, switchUI ? 720 : 800, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+#endif
 #endif
         if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
         if (!switchUI) SDL_SetWindowMinimumSize(win, 900, 620);
@@ -2020,6 +2096,10 @@ struct App {
             for (int i = 0; i < kTrainingCount; i++) trainFiles.push_back(fs::path(std::string("campaign:") + kTraining[i].name));   // (Quagmire 3: training, 900 up)
             nxLoadProgress(); nxLoadTraining(); nxMakeTitle();
         }
+#ifdef Q3_DECK
+        for (int i = 0; i < SDL_NumJoysticks() && !pad; i++) if (SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i);   // (the Deck's controls)
+        if (false)
+#endif
         if (switchUI) { for (int i = 0; i < SDL_NumJoysticks() && !joy; i++) joy = SDL_JoystickOpen(i); }   // (the Switch: raw Joy-Con buttons)
         else for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) { pad = SDL_GameControllerOpen(i); break; }
 
@@ -2044,7 +2124,14 @@ struct App {
                     break;
                 }
                 case SDL_MOUSEBUTTONUP: mouseUp(); break;
+#ifdef Q3_DECK
+                case SDL_CONTROLLERDEVICEADDED: if (!pad) pad = SDL_GameControllerOpen(e.cdevice.which); break;   // (a controller connected later)
+                case SDL_CONTROLLERDEVICEREMOVED: if (pad && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cdevice.which) {
+                    SDL_GameControllerClose(pad); pad = nullptr; for (int i = 0; i < SDL_NumJoysticks() && !pad; i++) if (SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); } break;
+#else
                 case SDL_CONTROLLERDEVICEADDED: if (!pad && !switchUI) pad = SDL_GameControllerOpen(e.cdevice.which); break;
+#endif
+#ifndef Q3_DECK
                 case SDL_JOYDEVICEADDED: if (switchUI && !joy) joy = SDL_JoystickOpen(e.jdevice.which); break;
                 case SDL_CONTROLLERBUTTONDOWN: padButton(e.cbutton.button, true); break;
                 case SDL_CONTROLLERBUTTONUP: padButton(e.cbutton.button, false); break;
@@ -2055,6 +2142,9 @@ struct App {
                     if (playing && e.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX) padStickX = e.caxis.value / 32767.0f;
                     if (playing && e.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT && e.caxis.value > 16000 && !trigHeld) { fireQ = true; } if (e.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) trigHeld = e.caxis.value > 16000;
                     break;
+#else
+                case SDL_JOYDEVICEADDED: case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP: case SDL_CONTROLLERAXISMOTION: break;   // (the Deck: read each frame, as the Switch's)
+#endif
                 default: break;
                 }
             }

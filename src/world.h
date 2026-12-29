@@ -71,7 +71,7 @@ struct Floor {
 // items: the boost (Quagmire 3's, with momentum on) and Sammy's own items. A Sammy item's number is its type in
 // Sammy (CODE 6 $3E54: what picking it up does); the fuel can is Sammy's 12. p is the middle of its picture.
 enum ItemType { ITEM_BOOST, ITEM_FUEL, ITEM_HEALTH, ITEM_POISON, ITEM_AMMO5, ITEM_AMMO3, ITEM_FULLHEALTH, ITEM_LIFE, ITEM_POINTS,
-                ITEM_DEADLY, ITEM_HALFSCORE, ITEM_ZEROSCORE, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY, ITEM_SNIPER, ITEM_SCOPE, ITEM_TYPES };   // (the sniper and the scope too)   // (the key: Quagmire 3's own)
+                ITEM_DEADLY, ITEM_HALFSCORE, ITEM_ZEROSCORE, ITEM_INVINCIBLE, ITEM_SCROLL, ITEM_KEY, ITEM_SNIPER, ITEM_SCOPE, ITEM_AMMO10, ITEM_TYPES };   // (and 10 rocks: Quagmire 3's own)   // (the sniper and the scope too)   // (the key: Quagmire 3's own)
 struct Item { int type = ITEM_BOOST; Vec2 p; };
 int sammyItemNo(int type);                  // Sammy's number for an item type (1-13), 0 for the boost
 const char* itemLabel(int type);            // for the editor
