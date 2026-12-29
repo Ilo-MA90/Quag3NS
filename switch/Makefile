@@ -19,7 +19,11 @@ INCLUDES    := ../src
 ROMFS       := romfs
 APP_TITLE   := Quagmire 3
 APP_AUTHOR  := Quagmire 3
-APP_VERSION := 0.0.1
+# (the version: the one the game shows, kBuild in src/app.cpp, so the Homebrew Menu always agrees with it)
+APP_VERSION := $(shell sed -n 's/.*kBuild = "v\([0-9.]*\)".*/\1/p' $(TOPDIR)/../src/app.cpp)
+ifeq ($(strip $(APP_VERSION)),)
+APP_VERSION := 0.0.0
+endif
 
 ARCH   := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS := -g -Wall -O2 -ffunction-sections $(ARCH) `$(PORTLIBS)/bin/sdl2-config --cflags` -D__SWITCH__ $(INCLUDE)
