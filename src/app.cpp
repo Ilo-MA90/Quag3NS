@@ -72,7 +72,7 @@ static fs::path homeDir() {
 #endif
     return fs::path(home ? home : ".") / "Documents" / GAME_NAME;
 }
-static fs::path bundledLevels() {
+static fs::path bundledLevels() {                                     // (the self-test's levels, when none are named)
 #ifdef __SWITCH__
     return "romfs:/levels";
 #endif
@@ -2054,39 +2054,10 @@ struct App {
 #ifndef NINJA_EL
         if (switchUI) { gPlayL = -kSideX; gPlayR = kLevelW + kSideX; }  // (and all of it played: Sammy, his rocks and the enemies
 #endif                                                                  //  go right out to the screen's edges)
-        // folders: Documents/Quagmire 3/Levels, filled with the sample levels the first time
+        // folders: Documents/Quagmire 3/Levels (your own level files, for the editor)
         home = homeDir(); levelDir = home / "Levels"; paramsPath = home / "physics.txt";
         std::error_code ec; fs::create_directories(levelDir, ec);
         scanFiles();
-        {   // sample levels: copied the first time, and new ones added when a new version brings them (never overwritten)
-            const int kSamplesVersion = 9;
-            // sample files a new version redesigned: replaced only if still exactly as the old version shipped them
-            static const unsigned long long kOldSamples[] = {0x3b2ac16288e11818ULL, 0x590004c4fe076f65ULL};   // 001/002 The Drop (before 0.5)
-            auto fnv = [](const std::string& s) { unsigned long long h = 0xcbf29ce484222325ULL; for (unsigned char c : s) { h ^= c; h *= 0x100000001b3ULL; } return h; };
-            fs::path vf = levelDir / ".samples";
-            int have = 0; { std::ifstream in(vf); in >> have; }
-            if (files.empty() || have < kSamplesVersion) {
-                for (auto& e : fs::directory_iterator(bundledLevels(), ec)) {
-                    if (e.path().extension() != ".q3l") continue;
-                    fs::path to = levelDir / e.path().filename();
-                    if (fs::exists(to, ec)) {
-                        unsigned long long h = fnv(readFile(to.string()));
-                        bool old = false; for (auto o : kOldSamples) if (h == o) old = true;
-                        if (!old) continue;
-                        fs::remove(to, ec);
-                    }
-                    fs::copy_file(e.path(), to, ec);
-                }
-                // the three samples that need momentum (now off): taken away if still exactly as shipped
-                static const unsigned long long kMomentumSamples[] = {0x911f3843eb2a2db9ULL, 0x316c6d4c613d8dd3ULL, 0xa3cb53783c96f88bULL};
-                if (have < 9) for (const char* n : {"001 The Drop.q3l", "002 The Drop - Hard.q3l", "003 Boost Gap.q3l"}) {
-                    fs::path f = levelDir / n; if (!fs::exists(f, ec)) continue;
-                    unsigned long long h = fnv(readFile(f.string())); for (auto o : kMomentumSamples) if (h == o) { fs::remove(f, ec); break; }
-                }
-                std::ofstream(vf) << kSamplesVersion << "\n";
-                scanFiles();
-            }
-        }
         if (files.empty()) newLevel();
         loadParams();
         openLevel(0);

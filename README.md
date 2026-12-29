@@ -293,7 +293,7 @@ lower (or jump). Up to 5 lifts in a level, as in Sammy.
 
 In the editor the Lift tool (I) places one going across; select it and press X to make it go up and down, Z for the
 wide one, 9 / 0 for its speed (the lowest speed turns it round), - / = for how far it goes (shown by the dashed
-line). Move it with Select or the arrow keys; delete it with Erase. The sample level "014 Going Up" uses two.
+line). Move it with Select or the arrow keys; delete it with Erase.
 
 ## Walls, bars, trapdoors, signs and the code lock
 
@@ -333,7 +333,6 @@ it on original levels that have them).
   presses it. The right presses in the right order open it: a lift appears, or a wall goes away (**X** picks which).
   A wrong code just starts it again. Selected: **9 / 0** buttons, **- / =** code length.
 
-The samples "015 The Code" and "016 Hang On" use them.
 
 ## Finishing a level: the exit teleporter
 
@@ -585,7 +584,7 @@ Quagmire 3 adds, on top:
 from the Physics Lab is still there, switched off: `momentum 1` in `Documents/Quagmire 3/physics.txt` turns it back
 on (then downhill builds speed up to 4x, uphill is slower, a fast roll flies off a floor's end, a jump at speed goes
 further, landing on a downhill turns the fall into speed, and the **Boost item** tool (B) appears: top speed for
-6 s). The three Physics Lab samples that need it are kept in `levels/momentum/` and are no longer installed.
+6 s).
 
 ## Editor keys
 
@@ -643,7 +642,7 @@ Q and W; on the Switch L3, X and Up, since the Switch gives the rotor its own bu
 ## Level files
 
 Levels are saved in `Documents/Quagmire 3/Levels`, one text file per level, sorted by the number at the start of the
-file name. The first time the app runs it copies the sample levels there. The format is plain text:
+file name. The game's own levels are inside the program; this folder is for the editor. The format is plain text:
 
 ```
 quagmire3-level 1
@@ -676,13 +675,14 @@ The level area is Sammy's 640 x 480 screen.
 ## Building
 
 - Mac app: GitHub Actions workflow **Build Quagmire 3 for Mac** (`.github/workflows/quagmire3-mac.yml`), run by hand.
-  It builds, runs the self-test, makes `Quagmire 3.app` with SDL2 inside, and uploads `Quagmire 3.dmg` as the
+  It builds, makes `Quagmire 3.app` with SDL2 inside, and uploads `Quagmire 3.dmg` as the
   artifact **Quagmire3-Mac**.
-- By hand on a Mac or Linux machine with SDL2: `make`, then `./quagmire3`. `make test` runs the self-test.
+- By hand on a Mac or Linux machine with SDL2: `make`, then `./quagmire3`.
 
 ## Self-test
 
-`quagmire3 --selftest <levels folder>` plays the sample levels with scripted buttons and checks:
+`quagmire3 --selftest <levels folder>` (a development check, run before each release with its own test levels, which
+aren't part of the project) plays test levels with scripted buttons and checks:
 the rolling hop (56 px long, 19 px high, as recorded in the original), The Drop's 6-frame jump window and the hard
 version's 2-frame window, the boost gap, speed on hills, the teleporter maze (including its trap teleporter), using the exit, the rotor, rocks (three throws compared step by step with the original), the 10-rock limit, ducking, the red bird (walk, damage, stun), spikes, losing a life, and a long play-test of every enemy type.
 
@@ -752,5 +752,4 @@ back from the graphics chip.
   Game over plays the first Quagmire's witch laugh, with the lightest delay and reverb (`src/gameover_sound.inc`), in place of Sammy's 452
 - `src/original.cpp` a level as calls to Sammy's own level-building routines (used for the side-by-side checks), and
   the list of things in a level that Sammy can't have (the editor's "As in Sammy?")
-- `levels/` sample levels; `tools/make_samples.py` writes them
 - `mac/` app icon, Info.plist and the script that makes the app
