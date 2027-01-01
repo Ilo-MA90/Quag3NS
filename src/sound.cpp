@@ -13,6 +13,7 @@
 #include "zombie_sounds.inc"
 #include "angel_sounds.inc"
 #include "lock_sounds.inc"
+#include "acid_sounds.inc"
 #include <cstdint>
 // (Quagmire 3) the music: see "the music" below
 struct MusicTrack { int rate; long frames; long loopAt; const uint32_t* d; };   // (loopAt: where the start comes in again)
@@ -24,8 +25,10 @@ struct MusicTrack { int rate; long frames; long loopAt; const uint32_t* d; };   
 // way the Mac's output stage did. The Switch also gets a longer buffer, so the sound never runs dry between frames.
 namespace {
 const SammySound kIntro = {425, kIntroRate, 3, kIntroPcm, (unsigned)sizeof kIntroPcm};   // the first Quagmire's fanfare
-struct Voice { const SammySound* s = nullptr; double pos = 0; float lp1 = 0, lp2 = 0, k = 1; };
-Voice voice[3];                                     // Sammy's two channels, and one for the fanfare
+struct Voice { const SammySound* s = nullptr; double pos = 0; float lp1 = 0, lp2 = 0, k = 1, gain = 1; };
+Voice voice[5];                                     // Sammy's two channels, one for the fanfare, and (Quagmire 3) the blue hunters' two
+constexpr float kSoftGain = 0.8f;                   // (Quagmire 3) the landing clunk when it doesn't hurt: a touch quieter
+constexpr float kHunterGain = 0.6f;                 // (Quagmire 3) a blue hunter's sounds: Sammy's own, a little quieter
 SDL_AudioDeviceID dev = 0;
 int devRate = 44100, devChannels = 1;
 bool isMuted = false;
@@ -35,6 +38,7 @@ struct Clip { bool on = false; double pos = 0; const unsigned char* d = nullptr;
 struct UiClip { const short* d = nullptr; long n = 0; double pos = 0; } uiClip;   // (the menu's click)
 // (Quagmire 3) the ninjas' footsteps and calls (470-478): three voices of their own, so they never cut off Sammy's
 // sounds; each plays a touch higher or lower (up to 4%), so a pack of ninjas don't sound like one
+struct AcidV { const short* d = nullptr; long n = 0; double pos = 0; float fade = 1, step = 0; } acidV[2];   // (Quagmire 3) the acid's sizzle, its drain
 struct NClip { const short* d = nullptr; long n = 0; double pos = 0, rate = 1; float gain = 1; bool call = false, angel = false; } nclip[3];
 // (Quagmire 3) the angel's singing: quiet when she is far, louder as she nears, with more echo (a feedback delay,
 // on her voice alone). The app sets the targets each frame from the nearest singing angel; they glide there.
@@ -50,8 +54,8 @@ inline float smp(const SammySound* s, long k) {
     if (k >= (long)s->len) return 0.0f;
     return ((int)s->data[k] - 128) / 128.0f;
 }
-void start(Voice& v, const SammySound* s) {
-    v.s = s; v.pos = 0; v.lp1 = v.lp2 = 0;
+void start(Voice& v, const SammySound* s, float gain = 1) {
+    v.s = s; v.pos = 0; v.lp1 = v.lp2 = 0; v.gain = gain;
     double fc = 0.45 * s->rate; if (fc > 0.45 * devRate) fc = 0.45 * devRate;      // just under half the sound's own rate
     v.k = (float)(1.0 - std::exp(-2.0 * 3.14159265358979 * fc / devRate));
 }
@@ -124,7 +128,7 @@ void mix(void*, Uint8* out8, int bytes) {
             float p0 = smp(v.s, k - 1), p1 = smp(v.s, k), p2 = smp(v.s, k + 1), p3 = smp(v.s, k + 2);   // Catmull-Rom
             float x = p1 + 0.5f * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
             v.lp1 += v.k * (x - v.lp1); v.lp2 += v.k * (v.lp1 - v.lp2);              // two gentle poles
-            acc += v.lp2;
+            acc += v.lp2 * v.gain;
             v.pos += (double)v.s->rate / devRate;
         }
         float y = acc * 0.4f;                                    // (as loud as before: 96 a step, each voice)
@@ -153,6 +157,12 @@ void mix(void*, Uint8* out8, int bytes) {
             angBuf[angPos] = dry + (tapL + tapR) * 0.5f * (0.30f + 0.35f * angEcho);   // (more echo: longer to die away)
             angPos = (angPos + 1) % N;
             yl += dry + tapL * angEcho; yr += dry + tapR * angEcho;
+        }
+        for (auto& c : acidV) if (c.d) {                         // (Quagmire 3) the acid's sizzle and drain, on voices of their own
+            long k = (long)c.pos;
+            if (k + 1 >= c.n || c.fade <= 0) { c.d = nullptr; continue; }
+            float t = (float)(c.pos - k), v = (c.d[k] * (1 - t) + c.d[k + 1] * t) / 32768.0f * c.fade; c.pos += (double)kNinjaRate / devRate;
+            c.fade -= c.step; yl += v; yr += v;
         }
         if (uiClip.d) {                                          // the menu's click
             long k = (long)uiClip.pos;
@@ -192,7 +202,15 @@ bool init() {
 static constexpr float kAngelCryGain = 0.5f, kAngelSingGain = 1.6f;
 static constexpr float kJingleGain = 0.32f, kKeyGain = 0.25f;     // (Quagmire 3) the jingle (485) and the key picked up (486): quieter   // (Quagmire 3) the angel: her cry quieter, her singing louder
 void play(int id) {
-    const bool ifFree = (id & (1 << 16)) != 0, ifQuiet = (id & (1 << 17)) != 0; id &= 0xFFFF;
+    if ((id & 0xFFFF) == 479 || (id & 0xFFFF) == 500) {          // (Quagmire 3) the acid: 479 its sizzle (with kSndStop: fade it out), 500 its drain
+        if (!dev) return; SDL_LockAudioDevice(dev);
+        AcidV& c = acidV[(id & 0xFFFF) == 500 ? 1 : 0];
+        if (id & (1 << 20)) { if (c.d) c.step = 1.0f / (0.08f * devRate); }
+        else { c.d = (id & 0xFFFF) == 500 ? kAcidDrainSnd : kAcidHiss; c.n = (long)((id & 0xFFFF) == 500 ? sizeof kAcidDrainSnd : sizeof kAcidHiss) / 2; c.pos = 0; c.fade = 1; c.step = 0; }
+        SDL_UnlockAudioDevice(dev); return;
+    }
+    const bool ifFree = (id & (1 << 16)) != 0, ifQuiet = (id & (1 << 17)) != 0, hunter = (id & (1 << 18)) != 0, soft = (id & (1 << 19)) != 0; id &= 0xFFFF;
+    const int b = hunter ? 3 : 0;                                  // (Sammy's voices 0-1; a blue hunter's 3-4)
     if ((id >= 470 && id <= 478) || (id >= 480 && id <= 499)) {   // (Quagmire 3: a ninja's, a zombie's, the locks', the angel's)
         if (!dev) return;
         if (id == 488) return;                                   // (488: none)
@@ -210,15 +228,15 @@ void play(int id) {
     if (id == 452) { playClip(kGameOverMuLaw, (long)sizeof kGameOverMuLaw / 2); return; }   // (Quagmire 3: game over is the first Quagmire's witch laugh)
     const SammySound* s = find(id); if (!s || !dev) return;
     SDL_LockAudioDevice(dev);
-    if (ifQuiet && (voice[0].s || voice[1].s)) { SDL_UnlockAudioDevice(dev); return; }
-    if (ifFree) for (int i = 0; i < 2; i++) if (voice[i].s && voice[i].s->pri == 3) { SDL_UnlockAudioDevice(dev); return; }   // (CODE 1 $534E)
+    if (ifQuiet && (voice[b].s || voice[b + 1].s)) { SDL_UnlockAudioDevice(dev); return; }
+    if (ifFree) for (int i = b; i < b + 2; i++) if (voice[i].s && voice[i].s->pri == 3) { SDL_UnlockAudioDevice(dev); return; }   // (CODE 1 $534E)
     int slot = -1;
-    for (int i = 0; i < 2 && slot < 0; i++) if (!voice[i].s) slot = i;
+    for (int i = b; i < b + 2 && slot < 0; i++) if (!voice[i].s) slot = i;
     if (slot < 0) {                                                       // both busy: the lower priority one gives way
-        int lo = voice[0].s->pri <= voice[1].s->pri ? 0 : 1;
+        int lo = voice[b].s->pri <= voice[b + 1].s->pri ? b : b + 1;
         if (s->pri >= voice[lo].s->pri) slot = lo;
     }
-    if (slot >= 0) start(voice[slot], s);
+    if (slot >= 0) start(voice[slot], s, hunter ? kHunterGain : soft ? kSoftGain : 1.0f);
     SDL_UnlockAudioDevice(dev);
 }
 void playIntro() { if (!dev) return; SDL_LockAudioDevice(dev); start(voice[2], &kIntro); SDL_UnlockAudioDevice(dev); }
@@ -231,7 +249,7 @@ void playClick(bool choose) {
 void playClip(const unsigned char* d, long frames) { if (!dev) return; SDL_LockAudioDevice(dev); startClip.on = true; startClip.pos = 0; startClip.d = d; startClip.n = frames; SDL_UnlockAudioDevice(dev); }
 void playStart() { playClip(kStartMuLaw, (long)sizeof kStartMuLaw / 2); }
 void stopIntro() { if (!dev) return; SDL_LockAudioDevice(dev); voice[2].s = nullptr; SDL_UnlockAudioDevice(dev); }
-void stopAll() { if (!dev) return; SDL_LockAudioDevice(dev); for (auto& v : voice) v.s = nullptr; for (auto& c : nclip) c.d = nullptr; startClip.on = false; SDL_UnlockAudioDevice(dev); }
+void stopAll() { if (!dev) return; SDL_LockAudioDevice(dev); for (auto& v : voice) v.s = nullptr; for (auto& c : nclip) c.d = nullptr; for (auto& c : acidV) c.d = nullptr; startClip.on = false; SDL_UnlockAudioDevice(dev); }
 void music(int id, float fadeOut, float fadeIn) {
     if (!dev) return;
     if (id >= (int)(sizeof kTracks / sizeof kTracks[0])) id = -1;

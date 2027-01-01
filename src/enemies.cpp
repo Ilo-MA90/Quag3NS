@@ -40,6 +40,7 @@ const EnemyInfo kEnemyTypes[] = {
     { 6, "Nest flyers",     "pic152", 17,   0, 13,  9,  30,   2, "range",           "nest picture (1-3)", -9, 13,  9, true,  true,  "little flyers come out of a nest"},
     {30, "Red twin",        "robot", 187, 49, 17, 44,   0,   0, "",                "",                 -44, 12, 44, true,  true,  "Quagmire 3's own: a red Sammy that moves as your mirror image; only a zapper beam beats it"},
     {32, "White twin",      "robot", 187, 49, 17, 44,   1,   0, "right answer (1-4)", "",              -44, 12, 44, true,  true,  "Quagmire 3's own: bars the way. Q facing him asks his question; right, he dies; wrong, he shoots (one hit kills)"},
+    {35, "Key thief",       "thief",   0,   0, 38, 42,   0,   0, "notices keys within (x10 px; 0: 160)", "hits to down him (0: 2)", -44, 12, 44, true,  true,  "Quagmire 3's own: goes for a key he sees (lying about, or yours: he robs you by touching you), then runs from you with it. Corner him and hit him to get it back; he keeps it if you lose a life"},
     {31, "Blue hunter",     "robot", 187, 49, 17, 44,   0,   0, "hesitation (0.1 s)", "aim wobble (0-10)", -44, 12, 44, true,  true,  "Quagmire 3's own: a blue Sammy that hunts you down; only zappers and mines stop it"},
     {26, "Ninja",           "ninja",   0,   0, 20, 40,   0,   0, "wait before leaping (0.1 s)", "",                 -40, 20, 40, true,  true,  "Quagmire 3's own: leaps in, poses, then kicks and chops (half your health a hit); one rock kills it"},
     {33, "Gold ninja",      "ninjag",  0,   0, 20, 40,   0,   0, "wait before leaping (0.1 s)", "",                 -40, 20, 40, true,  true,  "Quagmire 3's own boss: the ninja in gold. Ten rocks put him down; every second one he leaps away, leaving three rocks where he stood, and comes again. His blows take half your health"},
@@ -1806,7 +1807,7 @@ bool rockHitsFoe(Foe& f, const QR& rock, FoeWorld& w) {
     if (t == 9 && st >= 500) return false;
     if (t == 28) {                                                       // (the angel: struck, she fades and comes back far off)
         if (f.st >= 500 || f.alpha < 200 || !sect(f.r, rock)) return false;
-        f.st = 500; sound(w, 398); sound(w, 489); return true;   // (the rock's knock, and her cry)
+        f.st = 500; sound(w, 489); return true;   // (her cry; 398 was the teleporter beam, played here by mistake)
     }
     if (t == 27) {                                                       // (the zombie: only its head puts it down)
         if (st != 20 && st != 30 && st != 31) return false;

@@ -178,7 +178,7 @@ straight up: Sammy's band 1, past it, leaned forward again, so the stick's top w
 
 - An enemy gate (`wall ... enemies`; editor: Shift+X on a wall goes plain, locked, target gate, enemy gate; it wears a
   little skull) opens when every enemy that can be put down for good is gone: somersaulters, wizards, bats, lancers,
-  red demons, turrets, shadows, ninjas, the gold ninja, red twins and blue hunters. Others (spikes, crushers, the white
+  red demons, turrets, shadows, ninjas, the gold ninja, red twins, blue hunters and key thieves. Others (spikes, crushers, the white
   twin, zombies, the angel...) don't count. In the campaign: 039, before the exit.
 - The code lock's code is drawn really at random each time a level starts (Params::lockRandom), keeping the level's
   code length and kinds. Sammy drew it from his own random numbers, which start the same way each level, so each
@@ -210,6 +210,61 @@ next level (losing a life keeps them), each shown on the status bar beside the k
 
 `item ammo10 x y`: 10 rocks to throw, as ammo 5 gives 5 (Quagmire 3 carries 10 at most, so it's a full load), and drawn as ammo 5's pile of rocks. In
 the editor's Items palette as "ammo 10". Level 5 (Firearms Training) has it, and the scope.
+
+## Order Levels (the Mac editor)
+
+**Cmd O** (or the panel's **Order levels**) shows every level numbered 1-899 as a picture, five to a row: a row is a
+block of 5, which share a background and platform look. Drag a level to a new place (near the top or bottom edge, it
+scrolls; the wheel scrolls too); the others close up. **Save order** (Cmd S) first copies the whole Levels folder to
+`Levels backup <date time>` beside it, then renumbers the files to the new order (1, 2, 3...). With **Moved levels
+take their new block's look** ticked, a level moved into another block takes the look most of that block's levels
+have. **Cancel** (Esc) changes nothing. The training levels (900 up) aren't in it.
+
+## Game Over (the Switch and the Deck)
+
+When the last life goes, the screen darkens in one steady fade, at an even rate, all the way to black in about three
+seconds; GAME OVER fades up over it and goes just before the black. Then the title comes in gently (1 s). The sound
+and the timing are as before. Sammy's own Game Over (the editor's play) is unchanged.
+
+## The blue hunter's sounds
+
+A blue hunter is heard doing everything (its throws, rolls, jumps, landings) at 60% of Sammy's volume, on two voices of
+its own, so it never cuts off Sammy's sounds (kSndHunter). The red twin is still silent but for its death: it moves
+as your mirror image, so its sounds would only double yours.
+
+## The landing clunk
+
+As in the first Quagmire, you hear the clunk whenever you land coming down faster than 6 px a tick: dropping from a
+raised floor to a lower one, a jump that lands lower than it left, a long fall. A jump that lands where it left is
+silent. It doesn't hurt you: falls hurt exactly as in Sammy, and a landing that hurts plays the clunk at full volume, as
+before; one that doesn't plays it a touch quieter (80%). Sammy's own build is unchanged (Params::landClunk, off there).
+
+## Catching a bar
+
+Your arm goes up three times as fast to catch a bar ([action] in the air): ready to catch after 2 ticks, not 5. On the
+first bar of Jungle Gym, a roll-jump now catches if you press [action] up to 21 frames (0.35 s) after the jump, where
+it was 15 (0.25 s). Sammy's own build is unchanged (Params::armStep).
+
+## Struck down on a bar
+
+Out of health while hanging from a bar (a beam, a shot), you let go, fall, and fall apart where you land, instead of
+dying hanging there. Ducked on the bar when it happens, you let go at once. Sammy's own build is unchanged
+(Params::barFall).
+
+## The acid after a life lost
+
+When the acid takes a life, it sinks smoothly back down to where it started while you beam back in (40 ticks, 1.3 s;
+beaming in takes 1.4 s), instead of vanishing at once; then it waits its delay and rises again as before.
+
+## Firing while ducked
+
+Ducked, the fire button throws a rock straight ahead from your gun, low down, as a throw aimed level would go,
+whatever your aim is set to; as often as you can throw standing. Sammy's own build is unchanged (Params::duckFire).
+
+## The arm at the start (the Switch and the Deck)
+
+While Sammy beams in, at a level's start or after a life is lost, his arm is held forward and a little up (aim 8), as
+the right stick's aim is, so it isn't seen lowering from Sammy's own start (straight up).
 
 ## Steam Deck
 
@@ -447,6 +502,34 @@ so the "As in Sammy?" panel lists it. It runs on Sammy's own body and movement, 
   hunter hits with about 80% of its rocks, at wobble 10 about 30%.
 - Not in this version: the rotor, and hanging from bars.
 
+## The key thief (Quagmire 3's own enemy)
+
+A hunched figure in a hat, a long black coat and a striped top (the key thief in the enemy palette), placed standing
+on a floor. It isn't in Sammy, so the "As in Sammy?" panel lists it. Under the art it has Sammy's own body and
+movement (so any way he goes, you can follow), on the blue hunter's map of the level, but it runs the other way:
+
+- **Without a key** he stands about, watching you. When he notices a key within his range (a key lying in the level,
+  one a thief dropped, or the one you're carrying) he goes straight for it. Touching you, he takes one of your keys
+  (it does you no harm). If you come close with nothing for him, he keeps out of your way.
+- **With a key** he runs from you, with the key bobbing over his hat: he works out how soon you could reach every
+  place, and heads, by places he gets to first, for the one you'd take longest to reach. He rolls, jumps, drops off
+  edges and climbs ladders, but never uses lifts or teleporters, so a lift can be your shortcut. Far from you he
+  stops and taunts (turning to and fro); cornered, he stands facing you. He holds one key at a time.
+- **Dodging:** about one rock in three, if he's standing on a floor and a jump or a duck gets him clear (tried out
+  with his real movement against the rock's real flight), he dodges it. On a ladder, in the air or cornered against
+  a wall, he can't.
+- **Stopping him:** each rock that hits him knocks him back a moment (he flickers, and can't be hit again for a
+  second); the last hit (2, unless set) downs him: he sinks and fades, and his key falls to the floor under him (over
+  a gap, to the floor below; over nothing at all, back where he started). Downed, he's gone for good, and he counts
+  for an enemy gate.
+- **When you lose a life** he stays where he is, with any key he has.
+- Enemies don't hurt him, and a red twin won't pick up a key he dropped.
+- **Settings** (9 / 0 and - / = with it selected): **notices keys within** (tens of pixels; 0, the default, is 160 px,
+  on his own floor or near it) and **hits to down him** (0, the default, is 2).
+- His pictures: three walking poses taken from a short film of the figure (his shuffle steps on as he moves), the wide
+  stride in the air, and on a ladder he turns to and fro as he climbs. In the campaign: 068 Stop, Thief! and 079 Den of
+  Thieves.
+
 ## Rising acid (Quagmire 3's own)
 
 A level can have rising acid: in the editor, **Acid: off/on** in the level panel turns it on. Two dashed green lines
@@ -454,9 +537,10 @@ show where it starts (its surface when the level begins, with the pool drawn bel
 up and down. With the acid selected, **9 / 0** sets how many seconds it waits before rising and **- / =** how fast it
 rises (pixels a second; Shift for 5 at a time). Delete turns it off.
 
-In play it's bubbling green with a rippling top. Touching it kills Sammy at once, even while he's invincible, and it
-kills the red twin and the blue hunter too (not the white twin). When Sammy loses a life it drops back to where it
-started and waits again. Sammy doesn't have it, so the "As in Sammy?" panel lists it. In the level file:
+In play it's bubbling green with a rippling top. In it, Sammy is eaten away fast: full health to
+none in about 3 s (it hisses as it does; when he's back, it drains away with a gurgle). While he's invincible it can't touch him; once that wears off it eats him
+away as usual. It kills the red twin and the blue hunter at once (not the white twin). When Sammy loses a life it
+sinks back to where it started while he beams in, and waits again. Sammy doesn't have it, so the "As in Sammy?" panel lists it. In the level file:
 
 ```
 acid 470 100 3 8        (where its surface starts, where it stops, seconds before it rises, pixels a second)

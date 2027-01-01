@@ -56,6 +56,8 @@ struct Look {
     void itemIcon(int type, float x, float y, float w, float h);     // palette picture (render target: window)
     void tint(int mode);                                 // (Quagmire 3) 0 as drawn, 1 red (red twin), 2 blue (blue hunter), 3 yellow (its flash), 4 white (white twin)
     void sammy(const Sammy& s, Uint8 alpha = 255);
+    void thief(const Sammy& t);                          // (Quagmire 3) the key thief, in play
+    void thiefStanding(float cx, float bottom, bool right, Uint8 alpha);   // (and as placed, in the editor)
     void sammyStanding(float x, float y, Uint8 alpha);
     void rocks(const Sammy& s);
     void enemy(const Enemy& e, const std::vector<Plat>& plats, Uint8 alpha = 255);   // as placed (editor): its first tick

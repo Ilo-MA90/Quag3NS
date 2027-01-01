@@ -35,6 +35,13 @@ struct Params {
                               // picked up, 487 a key opening its wall (Sammy's own: false, his 431 for the switch code)
     int barHold = 0;          // (Quagmire 3) ticks (30 a second) after catching a bar in which he can't let go or jump off it,
                               // nor roll off its end; and he lets go only on a fresh press, not a held key. Sammy's own is 0
+    int armStep = 1;          // (Quagmire 3) px a tick his arm goes up to catch a bar: Sammy's own is 1 (ready to catch after 5
+                              // ticks, all the way up after 10); 3, ready after 2 ticks
+    bool barFall = false;     // (Quagmire 3) out of health hanging from a bar, he lets go, falls and dies where he lands (Sammy's
+                              // own: he dies hanging there)
+    bool duckFire = false;    // (Quagmire 3) ducked, the fire button throws a rock straight ahead from his gun, whatever the aim
+    bool landClunk = false;   // (Quagmire 3) the clunk on any landing coming down faster than 6 px a tick, hurt or not, as in
+                              // the first Quagmire (its CODE 2 $7776 / $74A6). Sammy's own: only when the landing hurts (over 12)
     int pickReach = 2;        // (Quagmire 3) px either side of Sammy's box in which Q / X picks an item up. Sammy's own is
                               // -5 (his box narrowed by 5 each side: he had to be all but exactly over it)
 };
@@ -175,6 +182,9 @@ constexpr int kAmmoStart = 10;           // Sammy starts a level with 10 rocks; 
 constexpr int kThrowDelay = 10;          // frames from pressing fire to the rock leaving Sammy's hand
 // Sammy aims by the pointer's height on the screen: 17 bands of 28 px, band 9 (level) is y 174-201.
 inline int aimBandFromY(float y) { int b = (int)std::floor((y - 174) / 28) + kAimLevel; return b < 1 ? 1 : b > kAimBands ? kAimBands : b; }
+constexpr int kSndStop = 1 << 20;     // (Quagmire 3) with 479: the acid's sizzle fades out
+constexpr int kSndSoft = 1 << 19;     // (Quagmire 3) a little quieter: the landing clunk when it doesn't hurt
+constexpr int kSndHunter = 1 << 18;   // (Quagmire 3) a blue hunter's sound: on its own two voices, quieter (Sammy's never cut off)
 constexpr int kSndIfQuiet = 1 << 17;   // a sound that plays only if neither voice is playing anything
 constexpr int kSndIfNoPri3 = 1 << 16;  // a sound (in Sammy::sounds) that plays only if neither voice is playing a priority-3 sound
 struct Shot { float x, y; int dx, dy, age; int st = 0; QR r{}, fr{}; bool on = true; bool straight = false;
@@ -233,6 +243,7 @@ struct Sammy {
                                              // red line of a shot's path), held until the next level
     bool lockFresh = false;                  // (Quagmire 3) the code lock's code drawn again at random (lockRandom) for this go
     int jumpQ = 0;                           // (Quagmire 3) a jump tap he couldn't act on yet (braking, turning, setting off): ticks it waits
+    int duckFireT = 0;   // (Quagmire 3) ticks until he can fire again while ducked
     int barLock = 0; bool barFresh = true;   // (Quagmire 3) ticks left that he holds on to a caught bar; keys let go since
     bool stackJunk = false;                // the roll's buffered jump call leaves part of an address where the bar edge check answers
     Shot thrown{};                         // the rock as it left his hand (before anything moves him later in the tick)
@@ -261,15 +272,22 @@ struct Sammy {
     int twinIdx = -1, stunT = 0, twinDmg = 20; float speedK = 1;   // its enemy's index; stunned for; rock damage; roll speed
     Vec2 twinAt; int twinFace = 1;         // where it beams in (as a teleporter point), which way it then faces
     // the blue hunter (enemy type kHunterType) is a twin too (twinKind 1): run by its own brain (hunter.inc)
-    int twinKind = 0;                      // 0 the red twin, 1 the blue hunter, 2 the white twin
+    int twinKind = 0;                      // 0 the red twin, 1 the blue hunter, 2 the white twin, 3 the key thief
     // the white twin (enemy type kGhostType, twinKind 2): Q facing him asks his question. The app shows it while
     // signNow is kQuizBase + his enemy's index (the game waits), then sets quizFor and quizPick (the answer, 1-4)
     std::vector<QR> ghosts; std::vector<int> ghostIdx, ghostFloor;   // (in the player's Sammy: the white twins to talk to)
     int quizFor = -1, quizPick = 0;
     float acidY = 9999; int acidT = 0;     // (Quagmire 3) the rising acid's surface, and ticks since it was reset
+    float acidFrom = 0; int acidDrain = 0; // (Quagmire 3) a life lost: the acid sinks back from acidFrom, acidDrain ticks still to go
+    int acidIn = 0;                        // (Quagmire 3) ticks he has been in the acid, being eaten away
     int quizHold = 0, quizShoot = 0;       // (player) his keys do nothing while a white twin shoots; (white twin) throwing
     bool huntNoThrow = false;              // (self-test only, set on the player's Sammy: hunters don't throw)
     int huntDelay = 0, flashT = 0, hesitate = 0, wobble = 0; unsigned huntRng = 12345;
+    // the key thief (enemy type kThiefType, twinKind 3): runs on the hunter's map, but away from Sammy. He goes for a key
+    // he notices (lying in the level, or carried by Sammy, whom he robs by touching), then flees with it (t.keys: 1).
+    // Rocks knock him back; the last of thiefHitsMax drops the key where he falls. Sammy losing a life leaves him be.
+    int thiefRange = 160, thiefHits = 0, thiefHitsMax = 2, thiefInvT = 0, thiefDodgeT = 0, thiefGoal = -1, thiefChase = -1;
+    int thiefDieT = 0, thiefSnatchT = 0; bool thiefTaunt = false;
     std::shared_ptr<struct HuntMap> hmap;  // the hunter's map of the level (built once, shared by copies)
     std::shared_ptr<struct HuntBrain> brain;   // what it is doing (its route, a move it has committed to...)
     // (Quagmire 3) the ninja scroll: for 30 s he is the ninja, run by ninjaTick (world.cpp) in place of
@@ -298,9 +316,11 @@ constexpr int kTwinType = 30;              // Quagmire 3's own enemy: the red tw
 constexpr int kHunterType = 31;            // Quagmire 3's own enemy: the blue hunter (not in Sammy)
 constexpr int kGhostType = 32;             // Quagmire 3's own enemy: the white twin, who asks a question (not in Sammy)
 constexpr int kGoldNinjaType = 33;         // Quagmire 3's own enemy: the gold ninja, a boss
-constexpr int kTargetType = 34;            // Quagmire 3's own: a target to hit with a rock (the target gates open when all are)
+constexpr int kTargetType = 34;
+constexpr int kThiefType = 35;            // Quagmire 3's own enemy: the key thief (a twin, twinKind 3)
+constexpr int kDropKey = 20;               // (Quagmire 3) a dropped item: the key a thief let fall            // Quagmire 3's own: a target to hit with a rock (the target gates open when all are)
 constexpr int kQuizBase = 1000;            // signNow at or past this: a white twin's question (kQuizBase + his enemy's index)
-inline bool robotType(int t) { return t == kTwinType || t == kHunterType || t == kGhostType; }
+inline bool robotType(int t) { return t == kTwinType || t == kHunterType || t == kGhostType || t == kThiefType; }
 void huntMapInfo(const struct Sammy& t, int& nodes, int& moves);   // the blue hunter's map: places to stand, moves between them
 constexpr int kHealthMax = 131, kStunFrames = 142, kRespawnFrames = 45;
 enum { EV_HURT = 1024, EV_LIFE_LOST = 2048, EV_STUN = 4096, EV_FIRE = 256, EV_SHOT_HIT = 512, EV_JUMP = 1, EV_LAND = 2, EV_PICKUP = 4, EV_TELEPORT = 8, EV_ROTOR_ON = 16, EV_ROTOR_OFF = 32, EV_GOAL = 64, EV_FELL = 128 };

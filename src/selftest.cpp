@@ -379,16 +379,21 @@ int selftest(const std::string& dir) {
         check(a.acid.on && a.acid.start == 470 && a.acid.stop == 150 && a.acid.delay == 1 && a.acid.speed == 30, "acid: loads");
         { Level b; b.load(a.save()); check(b.save() == a.save(), "acid: saves and loads back"); }
         check(!notLikeSammy(a, P).empty(), "acid: flagged as not in Sammy");
-        Sammy s = newSammy(a); int lives = s.lives, diedAt = -1, ticks = 0; float waited = s.acidY;
-        for (int f = 0; f < 2000 && diedAt < 0; f++) { Input in; int t0 = s.acidT; stepSammy(a, s, P, in); if (s.acidT != t0) ticks++;
-            if (ticks == 25) waited = s.acidY; if (s.health <= 0) diedAt = ticks; }
+        Sammy s = newSammy(a); int lives = s.lives, diedAt = -1, hitAt = -1, ticks = 0; float waited = s.acidY;
+        for (int f = 0; f < 3000 && diedAt < 0; f++) { Input in; int t0 = s.acidT; stepSammy(a, s, P, in); if (s.acidT != t0) ticks++;
+            if (ticks == 25) waited = s.acidY; if (hitAt < 0 && s.health < kHealthMax) hitAt = ticks; if (s.health <= 0) diedAt = ticks; }
         check(waited == 470, "acid: waits its delay before rising");
-        check(diedAt > 150 && diedAt < 260, "acid: rises at its speed and kills Sammy standing in its way (tick " + std::to_string(diedAt) + ")");
+        check(hitAt > 150 && hitAt < 260 && diedAt - hitAt >= 80 && diedAt - hitAt <= 95,
+              "acid: rises at its speed and eats Sammy away in about 3 s (in at tick " + std::to_string(hitAt) + ", gone at " + std::to_string(diedAt) + ")");
         for (int f = 0; f < 600 && s.lives == lives; f++) { Input in; stepSammy(a, s, P, in); }
-        check(s.lives == lives - 1 && s.acidY == 470 && s.acidT < 30, "acid: drops back down when he loses a life");
-        Sammy v = newSammy(a); bool died = false;
-        for (int f = 0; f < 1200 && !died; f++) { Input in; v.invinc = true; v.invT = 2000; stepSammy(a, v, P, in); died = v.health <= 0; }
-        check(died, "acid: kills him even when he's invincible");
+        { const float y0 = s.acidY; bool smooth = s.acidY < 470, down = true; float prev = s.acidY;   // (it sinks back smoothly while he beams in)
+          for (int f = 0; f < 100; f++) { Input in; stepSammy(a, s, P, in); if (s.acidY < prev) down = false; prev = s.acidY; }
+          check(s.lives == lives - 1 && smooth && down && y0 < 470 && s.acidY == 470 && s.acidT < 30, "acid: drops back down when he loses a life"); }
+        Sammy v = newSammy(a); bool hurtInv = false, diedAfter = false;
+        for (int f = 0; f < 1200; f++) { Input in; v.invinc = true; v.invT = 2000; stepSammy(a, v, P, in); if (v.health < kHealthMax) hurtInv = true; }
+        v.invinc = false; v.invT = 0;
+        for (int f = 0; f < 400 && !diedAfter; f++) { Input in; stepSammy(a, v, P, in); diedAfter = v.health <= 0; }
+        check(!hurtInv && diedAfter, "acid: can't touch him while he's invincible; once it wears off, it eats him away");
         Level hi = a; hi.start = {500, 140}; Sammy u = newSammy(hi); bool died2 = false; float top = 9999;
         for (int f = 0; f < 3000 && !died2; f++) { Input in; stepSammy(hi, u, P, in); died2 = u.lives < 3 || u.health <= 0; top = std::min(top, u.acidY); }
         check(!died2 && top == 150, "acid: stops at its height, and Sammy above it is safe");
@@ -551,7 +556,37 @@ int selftest(const std::string& dir) {
         Sammy s = newSammy(h); s.huntNoThrow = true; int xa = 0, xb = 0, xc = 0;
         for (int f = 0; f < 500; f++) { Input in; s.invinc = true; s.invT = 2000; if (f == 260) s.twins[0].stunT = 45;
             stepSammy(h, s, P, in); if (f == 290) xa = s.twins[0].r.l; if (f == 340) xb = s.twins[0].r.l; if (f == 480) xc = s.twins[0].r.l; }
-        check(std::abs(xa - xb) <= 4 && std::abs(xc - xb) > 20, "blue hunter: a stun freezes him (his roll coasts a little), then he carries on"); } }
+        check(std::abs(xa - xb) <= 4 && std::abs(xc - xb) > 20, "blue hunter: a stun freezes him (his roll coasts a little), then he carries on"); }
+      // (Quagmire 3) the key thief
+      { Level h; h.load("quagmire3-level 1\nstart 100 300\nfloor 20,300 620,300\n" + end + "enemy 35 300 256 left 0 0\nitem key 250 293\n");
+        Sammy s = newSammy(h); int took = -1;
+        for (int f = 0; f < 900; f++) { Input in; stepSammy(h, s, P, in); if (took < 0 && !s.twins.empty() && s.twins[0].keys > 0) took = f; }
+        int tx = s.twins.empty() ? 0 : (s.twins[0].r.l + s.twins[0].r.r) / 2;
+        check(took > 0 && !s.itemsLeft[0] && tx > 500, "key thief: takes a key he sees, then runs from Sammy with it (at x " + std::to_string(tx) + ")"); }
+      { Level h; h.load("quagmire3-level 1\nstart 100 300\nfloor 20,300 620,300\n" + end + "enemy 35 220 256 left 0 0\n");
+        Sammy s = newSammy(h); s.keys = 1;
+        for (int f = 0; f < 600 && s.keys > 0; f++) { Input in; stepSammy(h, s, P, in); }
+        check(s.keys == 0 && !s.twins.empty() && s.twins[0].keys == 1, "key thief: robs Sammy of his key by touching him (no harm done)"); }
+      { Level h; h.load("quagmire3-level 1\nstart 100 300\nfloor 20,300 620,300\n" + end + "enemy 35 400 256 left 0 0\n");
+        Sammy s = newSammy(h); for (int f = 0; f < 200; f++) { Input in; stepSammy(h, s, P, in); }
+        s.twins[0].keys = 1; int hits = 0; bool down = false;
+        for (int f = 0; f < 3000 && !down; f++) { Input in; in.aim = 9;
+            int gap = s.twins.empty() ? 0 : (s.twins[0].r.l + s.twins[0].r.r) / 2 - (s.r.l + s.r.r) / 2;
+            if (gap > 90) in.right = true; else { in.fireHeld = f % 20 < 3; in.firePressed = f % 20 == 0; }
+            s.invinc = true; s.invT = 2000; stepSammy(h, s, P, in); if (!s.twins.empty()) hits = s.twins[0].thiefHits; down = s.twins.empty() || s.twins[0].twinZap; }
+        for (int f = 0; f < 10; f++) { Input in; stepSammy(h, s, P, in); }
+        bool drop = false; for (auto& d : s.drops) if (d.on && d.type == kDropKey && std::lround(d.y) == 300) drop = true;
+        check(down && hits >= 2 && drop, "key thief: two hits down him, and his key falls to the floor"); }
+      { Level h; h.load("quagmire3-level 1\nstart 100 300\nfloor 20,300 620,300\n" + end + "enemy 35 400 256 left 0 0\n");
+        Sammy s = newSammy(h); for (int f = 0; f < 200; f++) { Input in; stepSammy(h, s, P, in); }
+        s.twins[0].keys = 1; int x0 = s.twins[0].r.l; s.health = 0; int lives = s.lives;
+        for (int f = 0; f < 400 && s.lives == lives; f++) { Input in; stepSammy(h, s, P, in); }
+        check(s.lives < lives && s.twins.size() == 1 && s.twins[0].keys == 1 && std::abs(s.twins[0].r.l - x0) < 80, "key thief: Sammy losing a life leaves him be, key and all"); }
+      { Level h; h.load("quagmire3-level 1\nstart 100 300\nfloor 20,300 620,300\n" + end + "wall 580 200 300 pillar enemies\nenemy 35 400 256 left 0 0\n");
+        Sammy s = newSammy(h); for (int f = 0; f < 200; f++) { Input in; stepSammy(h, s, P, in); }
+        bool shut = !s.foeGateOpen; s.twins[0].twinZap = true; s.twins[0].health = 0;
+        for (int f = 0; f < 200; f++) { Input in; stepSammy(h, s, P, in); }
+        check(shut && s.foeGateOpen, "key thief: an enemy gate waits for him to be downed"); } }
 
     // an electric beam with one emitter fires from it, whichever way it was placed facing (style 1: high, 2: low)
     { Level b; b.load("quagmire3-level 1\nstart 30 450\nfloor 10,450 630,450\nexit 600 100\nfloor 580,100 630,100\nfloor 20,150 620,150\nfloor 20,300 620,300\n"

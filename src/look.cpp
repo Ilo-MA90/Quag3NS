@@ -465,6 +465,48 @@ void Look::tint(int mode) {                                         // every she
     if (wantOrig && !origOn) { for (int i = 0; i < kTexMax; i++) if (origTex[i]) std::swap(tex[i], origTex[i]); origOn = true; }
     for (int i = 0; i < kTexMax; i++) if (tex[i]) SDL_SetTextureColorMod(tex[i], c[m][0], c[m][1], c[m][2]);
 }
+// (Quagmire 3) the key thief: three walking poses (38 x 42 each, facing right, the coat's foot at x 13), his
+// shuffle stepping on as he moves; the wide stride in the air; on a ladder he turns to and fro as he climbs. He
+// taunts by turning to and fro; struck, he flickers; downed, he sinks and fades. A key he has bobs over his hat.
+void Look::thiefStanding(float cx, float bottom, bool right, Uint8 a) {
+    int sh = sheet("thief"); if (sh < 0) return;
+    blit(sh, 0, 0, 38, 42, right ? cx - 13 : cx - 25, bottom - 42, !right, a);
+}
+void Look::thief(const Sammy& t) {
+    int sh = sheet("thief"); if (sh < 0) return;
+    const int cx = (t.r.l + t.r.r) / 2;
+    bool right = t.face == 1;
+    int pose = 0;
+    const bool air = t.st == 7 || t.st == 10 || t.st == 11, ladder = t.st >= 20 && t.st <= 25;
+    if (air) pose = 1;
+    else if (ladder) right = ((t.r.t / 8) % 2) == 0;
+    else if (t.r.l != t.pr.l) pose = (std::abs(cx) / 6) % 3;
+    if (t.thiefTaunt) right = ((t.t / 14) % 2) == 0;
+    Uint8 a = 255;
+    if (t.stunT > 0 || t.thiefInvT > 0) a = ((t.t / 2) % 2) ? 90 : 255;
+    float dx = right ? cx - 13.0f : cx - 25.0f;
+    if (t.twinZap || t.st == 30) {                                     // downed: he sinks into the floor, fading
+        int k = std::min(20, t.thiefDieT); if (k >= 20) return;
+        int h = 42 - k * 2; a = (Uint8)(255 - k * 12);
+        SDL_Rect src{0, 0, 38, h}; SDL_Rect dst{(int)std::lround(dx), t.r.b - h, 38, h};
+        SDL_SetTextureAlphaMod(tex[sh], a);
+        SDL_RenderCopyEx(r, tex[sh], &src, &dst, 0, nullptr, right ? SDL_FLIP_NONE : SDL_FLIP_HORIZONTAL);
+        SDL_SetTextureAlphaMod(tex[sh], 255);
+        return;
+    }
+    blit(sh, pose * 38, 0, 38, 42, dx, (float)(t.r.b - 42), !right, a);
+    if (t.thiefSnatchT > 0) {                                          // the snatch: a quick white ring
+        SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(r, 255, 255, 255, (Uint8)(25 * t.thiefSnatchT));
+        int rad = 8 + (10 - t.thiefSnatchT) * 2; int hy = t.r.b - 34;
+        for (int i = 0; i < 24; i++) { double u = i * 6.2832 / 24, v = (i + 1) * 6.2832 / 24;
+            SDL_RenderDrawLine(r, cx + (int)(rad * std::cos(u)), hy + (int)(rad * std::sin(u)), cx + (int)(rad * std::cos(v)), hy + (int)(rad * std::sin(v))); }
+    }
+    if (t.keys > 0) {                                                  // the key he has, over his hat
+        int k = sheet("key"); if (k < 0) return;
+        float hx = right ? dx + 24 : dx + 38 - 24;
+        blit(k, 0, 0, 13, 7, hx - 6, (float)(t.r.b - 42 - 10 - ((t.t / 8) % 2) * 2), false, 255);
+    }
+}
 void Look::sammy(const Sammy& s, Uint8 a) {
     if (s.dead) return;
     for (auto& q : s.puffs) {                                       // (Ninja El) where enemies come in, or go
@@ -550,6 +592,7 @@ void Look::foe(const Foe& f, Uint8 a) {
 }
 // an enemy in the editor: exactly as it looks on its first tick in the game
 void Look::enemy(const Enemy& e, const std::vector<Plat>& plats, Uint8 a) {
+    if (e.type == kThiefType) { QR b = placedBox(e); thiefStanding(b.l + 6.0f, (float)b.b, enemyFacesRight(e), a); return; }   // (Quagmire 3) the key thief
     if (robotType(e.type)) {                                         // the red twin / blue hunter / white twin: Sammy standing, in colour
         QR b = placedBox(e); tint(e.type == kTwinType ? 1 : e.type == kGhostType ? 4 : 2);
         blit(ROBOT, F_STAND.x, F_STAND.y, F_STAND.w, F_STAND.h, b.l + 6 - F_STAND.w / 2.0f, (float)b.b - F_STAND.h, !enemyFacesRight(e), a);
@@ -574,6 +617,7 @@ void Look::enemy(const Enemy& e, const std::vector<Plat>& plats, Uint8 a) {
 void Look::drops(const Sammy& s) {
     for (auto& d : s.drops) {
         if (!d.on) continue;
+        if (d.type == kDropKey) { QR b = dropBox(d.type, d.x, d.y); piece(sheet("key"), mkRect(0, 0, 13, 7), b); continue; }   // (a key a thief dropped)
         QR src; int ps;
         if (!itemPicture(d.type, ps, src)) itemPicture(13, ps, src);
         QR b = dropBox(d.type, d.x, d.y);                              // Sammy places it by its left edge, on the floor
@@ -583,6 +627,9 @@ void Look::drops(const Sammy& s) {
 }
 void Look::enemyIcon(int type, float x, float y, float w, float h) {
     const EnemyInfo* in = enemyInfo(type); if (!in) return;
+    if (type == kThiefType) { int sh = sheet("thief"); if (sh < 0) return;
+        float k = std::min(w / 38, h / 42); k = k >= 1 ? std::floor(std::min(k, 3.0f)) : k;
+        SDL_Rect src{0, 0, 38, 42}; SDL_FRect dst{x + (w - 38 * k) / 2, y + (h - 42 * k) / 2, 38 * k, 42 * k}; SDL_RenderCopyF(r, tex[sh], &src, &dst); return; }
     if (robotType(type)) { tint(type == kTwinType ? 1 : type == kGhostType ? 4 : 2); type = -1; }   // (drawn as below, in colour)
     int sh = sheet(in->sheet); if (sh < 0) return;
     float k = std::min(w / in->fw, h / in->fh); k = k >= 1 ? std::floor(std::min(k, 3.0f)) : k;

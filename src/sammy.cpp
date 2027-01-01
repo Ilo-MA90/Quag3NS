@@ -97,6 +97,9 @@ static bool gTrapFix = false;                                    // (Params::tra
 static int gBarHold = 0;                                         // (Params::barHold, set each tick)
 int gBatHurt = 1;                                                 // (Params::batHurt, set each tick; enemies.cpp reads it)
 bool gMineKills = false;                                          // (Params::mineKills, set each tick; enemies.cpp reads it)
+static int gArmStep = 1;                                          // (Params::armStep, set each tick)
+static bool gBarFall = false, gDuckFire = false;                  // (Params::barFall, duckFire, set each tick)
+static bool gLandClunk = false;                                   // (Params::landClunk, set each tick)
 bool gLockFx = false;                                             // (Params::lockFx, set each tick; world.cpp reads it too)
 // (Quagmire 3) hanging from a bar he caught a moment ago, or with the key that caught it still down: he holds on
 static bool barHeld(const Sammy& s) { return s.onBar && gBarHold > 0 && (s.barLock > 0 || !s.barFresh); }
@@ -660,6 +663,7 @@ static void states(const Level& L, Sammy& s, const Params& P) {
             if (s.r.t > kLevelH) { s.sub = 3; s.st = 10; s.sounds.push_back(413); }
         } else if (s.sub == 11) {
             if (s.jt > 12 && !s.onBar) s.health -= 6 * s.jt;      // (no harm catching a bar)
+            else if (gLandClunk && s.jt > 6 && !s.onBar) s.sounds.push_back(415 | kSndSoft);   // (Quagmire 3: the weight of him landing)
             SFR(s, 16, 114, 4, 126, 47, 0, 1, 0, 0);
         } else if (s.sub == 16) { s.st = 0; SFR(s, 1, kStand, 0, -1, 0, 0); s.held = false; }
         else { SFR(s, 1, kStand, 0, 0, 0, 0); s.st = 0; }
@@ -689,7 +693,9 @@ static void states(const Level& L, Sammy& s, const Params& P) {
             s.jt++; s.lastDy = s.r.b - s.pr.b;
             if (landed(L, s)) {
                 s.sub = 11; s.launched = false;
-                if (!rampLanding(L, s, P) && s.jt - 6 > 21 && !s.onBar) s.health -= (s.jt - 6) * 3;
+                const bool ramp = rampLanding(L, s, P);
+                if (!ramp && s.jt - 6 > 21 && !s.onBar) s.health -= (s.jt - 6) * 3;
+                else if (gLandClunk && !ramp && s.lastDy > 6 && !s.onBar) s.sounds.push_back(415 | kSndSoft);   // (Quagmire 3: the weight of him landing)
             }
             if (s.r.t > kLevelH) { s.sub = 3; s.st = 10; s.sounds.push_back(413); }
         } else if (s.sub == 11) SFR(s, 16, 153, 4, 170, 47, 3, 1, 3, 0);
@@ -741,7 +747,8 @@ static void states(const Level& L, Sammy& s, const Params& P) {
         }
         break;
     case 41:                                                      // standing up again
-      for (int rep = s.isTwin ? 6 : 1; rep > 0 && s.st == 41; rep--) {   // (a red twin stands up all at once)
+      for (int rep = (s.isTwin || (gBarFall && s.onBar && s.dieFlag)) ? 6 : 1; rep > 0 && s.st == 41; rep--) {   // (a red twin stands up all at once;
+                                                                    //  so does he, struck down ducked on a bar: he lets go at once)
         switch (s.sub) {
         case 2: SFR(s, 1, kStand, 0, -2, 0, 0); s.st = 0; break;
         case 3: SFR(s, 2, 99, 94, 111, 136, 0, -3, 0, 0); break;
@@ -861,7 +868,7 @@ static void armAndBar(Sammy& s) {
     if (s.lifeLost) return;                                       // (Sammy loses the life inside his state machine, which puts the arm down first)
     if (!s.onBar && s.armUp) {
         if (s.armT >= 20) { s.armT--; if (s.armT == 20) { s.armUp = false; s.pr.t -= 1; } }
-        else { s.armT++; if (s.armT > 11) s.armT = 11; }
+        else { s.armT += gArmStep; if (s.armT > 11) s.armT = 11; }   // (Quagmire 3: faster, gArmStep 3)
     } else if (s.onBar && s.plat >= 0 && s.plat < (int)s.bars.size()) {
         int h = s.r.b - s.r.t; s.r.t = (short)(std::lround(s.bars[s.plat].y) + 5); s.r.b = (short)(s.r.t + h);
     }
@@ -908,8 +915,11 @@ static void sidePush(const Level& L, Sammy& s) {
 static void deathCheck(Sammy& s) {
     if (s.health <= 0 && !s.dieFlag) {
         s.dieFlag = true;
-        if (s.st == 0) { s.st = 30; s.sub = 1; s.sounds.push_back(410); }
+        if (s.st == 0 && !(gBarFall && s.onBar)) { s.st = 30; s.sub = 1; s.sounds.push_back(410); }
         if (s.st == 40) s.st = 41;
+    }
+    if (s.st == 0 && s.dieFlag && gBarFall && s.onBar) {        // (Quagmire 3) on a bar: he lets go, and dies where he lands
+        s.onBar = false; if (s.armT < 20) s.armT += 20; s.st = 7; s.sub = 10; s.jt = 9;
     }
     if (s.st == 0 && s.dieFlag) { s.st = 30; s.sounds.push_back(410); }
 }
@@ -931,7 +941,7 @@ static void statusBar(Sammy& s) {
 static void syncOld(Sammy& s);
 // one of Sammy's ticks (30 a second), in the original's order (CODE 5 $6B96)
 void sammyTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
-    gMomentum = P.momentum; gPickReach = P.pickReach; gBarHold = P.barHold; gLockFx = P.lockFx; gMineKills = P.mineKills; gBatHurt = P.batHurt; gTrapFix = P.trapFix; gJumpHold = P.jumpHold; gNoFlyer = P.noFlyer; gLockRandom = P.lockRandom;
+    gMomentum = P.momentum; gPickReach = P.pickReach; gBarHold = P.barHold; gLockFx = P.lockFx; gLandClunk = P.landClunk; gBarFall = P.barFall; gArmStep = P.armStep; gDuckFire = P.duckFire; gMineKills = P.mineKills; gBatHurt = P.batHurt; gTrapFix = P.trapFix; gJumpHold = P.jumpHold; gNoFlyer = P.noFlyer; gLockRandom = P.lockRandom;
     s.shotPower = in.power;
     if (s.sniper && in.snAim) {                                    // (Quagmire 3) the sniper's aim, any angle: aiming behind him, he turns
         s.snAng = in.snAng; s.snSet = true;
@@ -964,7 +974,19 @@ void sammyTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
                 o.fr = mkRect(38, 46, 45, 51); o.r = mkRect(o.r.l - 2, o.r.t - 1, o.r.r + 1, o.r.b);
             }
         }
+        else if (gDuckFire && s.st == 40 && s.sub == 7 && s.health > 0 && s.duckFireT == 0) {   // (Quagmire 3) ducked: a rock straight
+            Sammy a = s; a.aim = kAimLevel; a.snSet = false; a.shotPower = 0;                  //  ahead from his gun, whatever the aim
+            Shot t = aimedRock(a);
+            const int l = s.face == 1 ? s.r.r + 1 : s.r.l - 5, tp = s.r.t + 9;               // (his gun, low in the ducked picture)
+            t.r = mkRect(l, tp, l + 4, tp + 4); t.x = l + 2.0f; t.y = tp + 2.0f; if (t.precise) { t.fx = l + 2.0f; t.fy = tp + 2.0f; }
+            if (s.shots.size() >= 5 && s.shots[4].on && s.shots[0].st < 1000) {               // (all 5 slots in use: the oldest breaks up)
+                Shot& o = s.shots[0]; o.st = 1000; s.sounds.push_back(405);
+                o.fr = mkRect(38, 46, 45, 51); o.r = mkRect(o.r.l - 2, o.r.t - 1, o.r.r + 1, o.r.b);
+            }
+            s.thrown = t; s.throwNow = true; s.sounds.push_back(427); s.duckFireT = 7;        // (as often as a throw from standing)
+        }
     }
+    if (s.duckFireT > 0) s.duckFireT--;
     // keys let go since the last tick (CODE 5 $689E), in key-code order (A, S, D, W)
     // the warp (CODE 5 $66DE): once a game, three rocks in the air thrown straight up or down, each at a different
     // place, send him to another teleporter (from the start, to the exit), 1 px over its floor
@@ -1054,7 +1076,7 @@ void sammyTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
     states(L, s, P);
     sidePush(L, s);
     armAndBar(s);
-    if (s.health < s.shownHealth && s.st != 45 && !(s.st == 10 && s.sub == 3)) s.sounds.push_back(415);   // hurt (CODE 6 $7224)
+    if (s.health < s.shownHealth && s.st != 45 && !(s.st == 10 && s.sub == 3) && s.acidIn == 0) s.sounds.push_back(415);   // hurt (CODE 6 $7224)
     if (s.st == 0) s.r.r = s.r.l + 12;                            // standing, his box is always 12 wide (CODE 6 $7264)
     // Quagmire 3: on a sloping floor the wheel follows it; a steep step up stops Sammy like a wall
     const bool moving = s.st == 0 || s.st == 3 || s.st == 4 || s.st == 5 || s.st == 6;   // (only states that move him along)

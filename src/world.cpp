@@ -391,6 +391,8 @@ static void throwRock(Sammy& s);
 static void preciseStep(Shot& sh, int& ddx, int& ddy);
 static bool sectQ(const QR& a, const QR& b) { return std::max(a.l, b.l) < std::min(a.r, b.r) && std::max(a.t, b.t) < std::min(a.b, b.b); }
 #include "hunter.inc"                                              // the blue hunter's brain
+#include "thief.inc"                                               // the key thief's
+static constexpr int kAcidDrain = 40;   // (Quagmire 3) ticks the acid takes to sink back after a life lost (beaming in takes 43)
 int gPlayL = 0, gPlayR = kLevelW;
 static int gAmmoMax = 20;                                              // (Params::ammoMax, for the pick-ups)
 // ---------- Quagmire 3's red twin ----------
@@ -421,6 +423,7 @@ static void placeTwin(const Level& L, Sammy& t) {
         t.huntDelay = 21 + 90;
         t.brain = std::make_shared<HuntBrain>();
     }
+    if (t.twinKind == 3) { t.brain = std::make_shared<HuntBrain>(); t.thiefGoal = -1; t.thiefChase = -1; t.thiefInvT = 0; }
 }
 static void makeTwins(const Level& L, Sammy& s) {
     std::vector<Sammy> old; old.swap(s.twins);
@@ -430,7 +433,20 @@ static void makeTwins(const Level& L, Sammy& s) {
         const Enemy& e = L.enemies[i]; if (!robotType(e.type)) continue;
         if (s.foes[i].killed) continue;                                 // (zapped before the level reloaded: gone for good)
         Sammy t; t.isTwin = true; t.twinIdx = (int)i; t.rng = 1;
-        t.twinKind = e.type == kHunterType ? 1 : e.type == kGhostType ? 2 : 0;
+        t.twinKind = e.type == kHunterType ? 1 : e.type == kGhostType ? 2 : e.type == kThiefType ? 3 : 0;
+        if (t.twinKind == 3) {                                         // the key thief: Sammy losing a life leaves him as he was
+            bool kept = false;                                         //  (where he is, with any key he has)
+            bool downed = false; for (auto& o : old) if (o.twinKind == 3 && o.twinIdx == (int)i && o.twinZap) downed = true;
+            if (downed) { s.foes[i].killed = true; continue; }       // (struck down as Sammy died: gone for good)
+            for (auto& o : old) if (o.twinKind == 3 && o.twinIdx == (int)i && !o.twinZap) {
+                Sammy k = o; k.brain = std::make_shared<HuntBrain>(); k.thiefGoal = -1; k.thiefChase = -1; k.stunT = 0;
+                if (!k.hmap) k.hmap = map ? map : buildHuntMap(L, k);
+                if (!map) map = k.hmap;
+                s.twins.push_back(k); kept = true; break; }
+            if (kept) continue;
+            t.thiefRange = e.w6 > 0 ? std::min(640, e.w6 * 10) : 160; t.thiefHitsMax = e.wA > 0 ? std::min(9, e.wA) : 2;
+            t.huntRng = 4242u + 7919u * (unsigned)i;
+        }
         t.twinAt = {(float)(std::lround(e.x) + 7.5f), (float)(std::lround(e.y) + 44)};
         t.twinFace = enemyFacesRight(e) ? 1 : 0;
         if (t.twinKind == 1) {
@@ -439,7 +455,7 @@ static void makeTwins(const Level& L, Sammy& s) {
         }
         t.lifts = s.lifts; t.walls = s.walls; t.bars = s.bars; t.trapOpen = s.trapOpen; t.trapX = s.trapX; t.trapY = s.trapY; t.plats = s.plats;
         placeTwin(L, t);
-        if (t.twinKind == 1) { if (!map) map = buildHuntMap(L, t); t.hmap = map; }
+        if (t.twinKind == 1 || t.twinKind == 3) { if (!map) map = buildHuntMap(L, t); t.hmap = map; }
         s.twins.push_back(t);
     }
 }
@@ -592,6 +608,7 @@ static void rocksHitEnemies(Sammy& s) {
 }
 
 
+extern bool gLockFx;                                               // (sammy.cpp: Params::lockFx)
 // Sammy's own item types (dropped by enemies): what they do when picked up, as in Sammy (CODE 6 $3E58)
 static void pickUp(Sammy& s, int type) {                               // (CODE 6 $3E54, with Sammy's sound for each)
     switch (type) {
@@ -607,6 +624,7 @@ static void pickUp(Sammy& s, int type) {                               // (CODE 
     case 11: s.score = 0; s.sounds.push_back(409); break;
     case 12: s.gas = std::min(kGasMax, s.gas + kFuelCan); s.sounds.push_back(432); break;
     case 13: s.invinc = true; s.invT = std::max(1280, s.invT + 1280); s.sounds.push_back(431); break;   // invincible (CODE 6 $3F88)
+    case kDropKey: s.keys++; s.sounds.push_back(gLockFx ? 486 : 431); break;   // (Quagmire 3) a key a thief dropped
     }
 }
 
@@ -623,7 +641,8 @@ static QR levelItemBox(const Item& it) { return itemBox(it); }
 QR dropBox(int type, float x, float y) {
     int dy = -14, w = 5, h = 14;
     switch (type) { case 3: dy = -6; w = 10; h = 6; break; case 4: dy = -5; w = 10; h = 5; break; case 5: dy = -3; w = 10; h = 3; break;
-                    case 12: dy = -9; w = 11; h = 9; break; case 13: dy = -13; w = 7; h = 13; break; }
+                    case 12: dy = -9; w = 11; h = 9; break; case 13: dy = -13; w = 7; h = 13; break;
+                    case kDropKey: dy = -7; w = 13; h = 7; break; }   // (Quagmire 3: a key a thief dropped)
     int l = (int)std::lround(x), t = (int)std::lround(y) + dy; return mkRect(l, t, l + w, t + h);
 }
 
@@ -786,7 +805,6 @@ void rocksMove(const Level& L, Sammy& s) {
 // a life is lost (CODE 2 $5288): one fewer left (none left: game over); he is back at the start with 10 rocks
 // (Quagmire 3) a locked wall opens when Sammy, with a key, rolls into it (the key is used up); the target gates open
 // once every target in the level has been struck
-extern bool gLockFx;                                               // (sammy.cpp: Params::lockFx)
 // (Quagmire 3) the enemies an enemy gate waits for: those a rock (or the ninja) can put down for good (and, below, the
 // red twins and blue hunters: they can be killed too)
 static bool countsForFoeGate(int t) { return t == 1 || t == 5 || t == 7 || t == 14 || t == 16 || t == 20 || t == 23 || t == 25 || t == 26 || t == 33; }
@@ -794,7 +812,7 @@ static void locksTick(Sammy& s) {
     if (!s.foeGateOpen && !s.isTwin) {
         bool gate = false; for (size_t i = 0; i < s.walls.size() && i < (size_t)kMaxWalls; i++) if (s.walls[i].on && s.walls[i].lock == 3) gate = true;
         bool left = false; for (const Foe& f : s.foes) if (countsForFoeGate(f.type) && !f.gone) left = true;
-        for (const Sammy& t : s.twins) if ((t.twinKind == 0 || t.twinKind == 1) && !t.twinZap) left = true;   // a red twin (zapped,
+        for (const Sammy& t : s.twins) if ((t.twinKind == 0 || t.twinKind == 1 || t.twinKind == 3) && !t.twinZap) left = true;   // a red twin (zapped,
                                                                     //  poisoned, a mine) or a blue hunter (a mine) is down once killed
         if (gate && !left) {
             s.foeGateOpen = true; s.sounds.push_back(gLockFx ? 485 : 431);
@@ -837,7 +855,9 @@ static void loseLife(const Level& L, Sammy& s) {
     s.quizHold = 0; s.quizFor = -1; s.quizPick = 0;
     s.ninjaT = 0; s.nStrike = 0;                                        // (Quagmire 3) the ninja scroll comes back (no other item does)
     for (size_t i = 0; i < L.items.size() && i < s.itemsLeft.size(); i++) if (L.items[i].type == ITEM_SCROLL) s.itemsLeft[i] = true;
-    s.acidY = L.acid.on ? L.acid.start : 9999; s.acidT = 0;           // (the acid drops back and waits again)
+    if (L.acid.on && s.acidY < L.acid.start) { s.acidFrom = s.acidY; s.acidDrain = kAcidDrain; s.sounds.push_back(500); }   // (the acid sinks back while he beams in,
+    else { s.acidY = L.acid.on ? L.acid.start : 9999; s.acidDrain = 0; }                         //  then waits again)
+    s.acidT = 0; s.acidIn = 0;
     // the red twins start again too, zapped ones included (so the puzzle has to be solved in one life)
     for (auto& f : s.foes) if (f.type == kTwinType || f.type == kHunterType) f.killed = false;
     for (auto& f : s.foes) if (f.on && f.type == kGoldNinjaType && f.st < 500) {   // (the gold ninja goes back to his place, so he isn't
@@ -853,15 +873,33 @@ static void twinTraps(Sammy& s, const Sammy& t) {
         for (size_t k = 0; k < t.trapOpen[f].size() && k < s.trapOpen[f].size(); k++)
             if (t.trapOpen[f][k] && !s.trapOpen[f][k]) { s.trapOpen[f][k] = true; s.sounds.push_back(408); }
 }
+// the key a thief lets fall: on the floor under him (over a gap, on the one below; over nothing, back where he
+// started, so it can always be had)
+static void thiefDrop(const Level& L, Sammy& s, Sammy& t) {
+    if (t.keys <= 0) return;
+    t.keys = 0;
+    float x = (float)cxOf(t.r), best = 1e9f;
+    for (const Floor& F : L.floors) { float y; if (floorYAt(F, x, y) && y >= t.r.b - 6 && y < best) best = y; }
+    float kx = x - 6, ky = best;
+    if (best > kLevelH) { kx = t.twinAt.x - 6; ky = t.twinAt.y; }
+    kx = std::max((float)gPlayL + 1, std::min((float)gPlayR - 14, kx));
+    s.drops.push_back({kDropKey, kx, ky, true});
+    s.sounds.push_back(gLockFx ? 486 : 431);
+}
 static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in) {
     for (size_t k = 0; k < s.twins.size();) {
         Sammy& t = s.twins[k];
-        const bool blue = t.twinKind == 1;
+        const bool blue = t.twinKind == 1, thief = t.twinKind == 3;
+        if (thief) {
+            if (t.twinZap) { thiefDrop(L, s, t); t.thiefDieT++; }     // struck down: the key falls
+            if (t.thiefInvT > 0) t.thiefInvT--;
+            if (t.thiefSnatchT > 0) t.thiefSnatchT--;
+        }
         t.lifts = s.lifts; t.walls = s.walls; t.bars = s.bars; t.trapOpen = s.trapOpen; t.trapX = s.trapX; t.trapY = s.trapY;
         t.plats = s.plats; t.teleporters.clear(); t.signs.clear();    // (no teleporters, exit or signs for them)
         t.pickable.clear(); t.lockOn = false;
         const bool ghost = t.twinKind == 2;
-        if (!blue && !ghost) {
+        if (!blue && !ghost && !thief) {
             // the level's items and dropped items, as they are now (after Sammy's own pick-up this tick): Q picks one up
             for (size_t i = 0; i < L.items.size(); i++) t.pickable.push_back(i < s.itemsLeft.size() && s.itemsLeft[i] ? levelItemBox(L.items[i]) : mkRect(0, 0, 0, 0));
             for (auto& d : s.drops) t.pickable.push_back(d.on ? dropBox(d.type, d.x, d.y) : mkRect(0, 0, 0, 0));
@@ -886,6 +924,7 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
             }
             if (t.quizShoot > 0) { m.aim = kAimLevel; m.fireHeld = true; m.firePressed = t.quizShoot == 8; t.quizShoot--; }
         }
+        else if (thief) { if (t.stunT == 0 && !t.twinZap) m = thiefInput(L, P, s, t); }   // the key thief (thief.inc)
         else if (!blue) { m = in; std::swap(m.left, m.right); }           // the red twin: the mirror (left for right, the rest as they are)
         else if (t.huntDelay > 0) { t.huntDelay--; m.aim = t.aim; }  // the blue hunter: still coming to
         else if (t.stunT == 0 && !t.twinZap) m = huntInput(L, P, s, t, k);   // hunting (hunter.inc)
@@ -903,12 +942,21 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
             if (!blue) { t.thrown.dx = (int)std::lround(t.thrown.dx * 1.25f); t.thrown.dy = (int)std::lround(t.thrown.dy * 1.25f); }   // (the red twin's fly a quarter faster)
             throwRock(t);
         }
-        for (int id : t.sounds) if (id == 410) s.sounds.push_back(id);   // (only its dying sound is heard)
-        if (!blue && !ghost && s.lockOn && s.lockT == 0 && t.lockT == 1 && t.lockBtn > 0) { s.lockT = 1; s.lockBtn = t.lockBtn; }   // he pressed a lock button
-        if (!blue && !ghost && t.pickNow && t.pickItem >= 0 && !t.twinZap) {  // bent down: the item is used up, on him
+        for (int id : t.sounds) if (thief) continue; else if (id == 410) s.sounds.push_back(id);   // (only its dying sound is heard...
+                                   else if (t.twinKind == 1 && (id & 0xFFFF) < 470) s.sounds.push_back(id | kSndHunter);   // ...but a blue hunter is heard
+                                   //  doing everything, a little quieter, on voices of its own: it moves by itself, and its sounds warn you
+        if (!blue && !ghost && !thief && s.lockOn && s.lockT == 0 && t.lockT == 1 && t.lockBtn > 0) { s.lockT = 1; s.lockBtn = t.lockBtn; }   // he pressed a lock button
+        if (thief && t.keys <= 0 && !t.twinZap && t.stunT == 0 && t.st != 30) {   // the thief takes a key he touches
+            QR me = mkRect(t.r.l - 4, t.r.t, t.r.r + 4, t.r.b); bool took = false;
+            for (size_t q = 0; q < L.items.size() && !took; q++)
+                if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type == ITEM_KEY && sectT(me, itemBox(L.items[q]))) { s.itemsLeft[q] = false; took = true; }
+            for (auto& d : s.drops) if (!took && d.on && d.type == kDropKey && sectT(me, dropBox(d.type, d.x, d.y))) { d.on = false; took = true; }
+            if (took) { t.keys = 1; t.thiefSnatchT = 10; t.thiefChase = -1; t.thiefGoal = -1; s.sounds.push_back(gLockFx ? 486 : 431); }
+        }
+        if (!blue && !ghost && !thief && t.pickNow && t.pickItem >= 0 && !t.twinZap) {  // bent down: the item is used up, on him
             size_t q = (size_t)t.pickItem; int type = 0;
             if (q < L.items.size()) { if (q < s.itemsLeft.size() && s.itemsLeft[q] && L.items[q].type != ITEM_BOOST && L.items[q].type != ITEM_SCROLL && L.items[q].type != ITEM_KEY && L.items[q].type != ITEM_SNIPER && L.items[q].type != ITEM_SCOPE && L.items[q].type != ITEM_AMMO10) { s.itemsLeft[q] = false; type = sammyItemNo(L.items[q].type); } }
-            else if (q - L.items.size() < s.drops.size()) { auto& d = s.drops[q - L.items.size()]; if (d.on) { d.on = false; type = d.type; } }
+            else if (q - L.items.size() < s.drops.size()) { auto& d = s.drops[q - L.items.size()]; if (d.on && d.type != kDropKey) { d.on = false; type = d.type; } }
             if (type == 2 || type == 9) { t.twinZap = true; t.health = 0; t.stunT = 0; s.sounds.push_back(409); }   // poison / the deadly bottle: he dies
             else if (type) s.sounds.push_back(412);                 // anything else does nothing for him: it's just gone
         }
@@ -936,7 +984,11 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
                 int d = right ? s.r.r - t.r.l : t.r.r - s.r.l; if (right) { t.r.l += d; t.r.r += d; } else { t.r.l -= d; t.r.r -= d; }
             }
         }
-        if (solid && !ghost && !s.invinc && s.health > 0 && sectT(mkRect(s.r.l - 4, s.r.t, s.r.r + 4, s.r.b), t.r)) {
+        if (solid && thief && t.keys <= 0 && s.keys > 0 && t.stunT == 0 && s.health > 0 && sectT(mkRect(s.r.l - 4, s.r.t, s.r.r + 4, s.r.b), t.r)) {
+            s.keys--; t.keys = 1; t.thiefSnatchT = 10; t.thiefChase = -1; t.thiefGoal = -1;   // he robs Sammy of a key
+            s.sounds.push_back(gLockFx ? 486 : 431);
+        }
+        else if (solid && !ghost && !thief && !s.invinc && s.health > 0 && sectT(mkRect(s.r.l - 4, s.r.t, s.r.r + 4, s.r.b), t.r)) {
             if (!blue) s.health -= 2;
             else { s.health = 0; s.sounds.push_back(406); t.flashT = 14; }   // the blue hunter: a zap, and he flashes yellow
         }
@@ -949,7 +1001,7 @@ static void twinsTick(const Level& L, Sammy& s, const Params& P, const Input& in
         liftTick(t);
         sammyAfter(t, m);
         t.hurtT = t.stunT > 0 ? 1 : 0;                              // (stunned: it flickers)
-        if ((blue || ghost) && t.health > 0 && t.st != 10 && t.st != 30 && !t.twinZap) t.health = kHealthMax;   // (a hard landing doesn't wear the hunter down)
+        if ((blue || ghost || thief) && t.health > 0 && t.st != 10 && t.st != 30 && !t.twinZap) t.health = kHealthMax;   // (a hard landing doesn't wear the hunter down)
         k++;
     }
 }
@@ -992,7 +1044,14 @@ static void twinRocks(const Level& L, Sammy& s) {
     for (auto& t : s.twins)
         for (auto& sh : s.shots) {
             if (!sh.on || sh.st >= 1000 || !targetable(t)) continue;
-            if (sectT(mkRect(t.r.l + 2, t.r.t, t.r.r - 2, t.r.b), sh.r)) { t.stunT = 45; breakUp(sh); s.events |= EV_SHOT_HIT; }
+            QR swept = sh.r;                                         // (the key thief: the rock's whole last move, so one thrown
+            if (t.twinKind == 3) { int d = 2 * std::abs(sh.dx); if (sh.dx > 0) swept.l -= d; else swept.r += d; }   //  point blank can't skip him)
+            if (!sectT(mkRect(t.r.l + 2, t.r.t, t.r.r - 2, t.r.b), t.twinKind == 3 ? swept : sh.r)) continue;
+            breakUp(sh); s.events |= EV_SHOT_HIT;
+            if (t.twinKind != 3) { t.stunT = 45; continue; }
+            if (t.thiefInvT > 0) continue;                           // the key thief: knocked back a moment, flickering;
+            if (++t.thiefHits >= t.thiefHitsMax) { t.twinZap = true; t.health = 0; t.stunT = 0; s.sounds.push_back(442); s.score += 500; }   //  the last hit downs him
+            else { t.stunT = 12; t.thiefInvT = 30; t.flashT = 12; s.sounds.push_back(440); s.score += 100; }
         }
 }
 
@@ -1272,9 +1331,15 @@ void stepSammy(const Level& L, Sammy& s, const Params& P, const Input& in0) {
         if (!s.twins.empty()) twinRocks(L, s);
         lockTick(s);
         if (L.acid.on) {                                                // (Quagmire 3) the rising acid
-            s.acidT++;
-            if (s.acidT > L.acid.delay * 30 && s.acidY > L.acid.stop) s.acidY = std::max(L.acid.stop, s.acidY - L.acid.speed / 30.0f);
-            if (s.health > 0 && s.st != 1 && s.r.b - 4 > s.acidY) { s.health = 0; s.sounds.push_back(406); }   // (invincible or not)
+            if (s.acidDrain > 0) {                                      // (sinking back to the start after a life lost, smoothly)
+                s.acidDrain--; const float k = 1.0f - s.acidDrain / (float)kAcidDrain, e = k * k * (3 - 2 * k);
+                s.acidY = s.acidFrom + (L.acid.start - s.acidFrom) * e; s.acidT = 0;
+            } else s.acidT++;
+            if (s.acidDrain == 0 && s.acidT > L.acid.delay * 30 && s.acidY > L.acid.stop) s.acidY = std::max(L.acid.stop, s.acidY - L.acid.speed / 30.0f);
+            if (s.health > 0 && s.st != 1 && s.r.b - 4 > s.acidY && !s.invinc) {   // in it: it eats him away, full health to none in
+                if (s.acidIn == 0) s.sounds.push_back(479);                       //  about 3 s (1.5 a tick), sizzling; invincible, it can't touch him
+                s.health -= (s.acidIn % 2) ? 2 : 1; if (s.health < 0) s.health = 0; s.acidIn++;
+            } else { if (s.acidIn > 0) s.sounds.push_back(479 | kSndStop); s.acidIn = 0; }   // (out of it, or gone: the sizzle fades)
             for (auto& t : s.twins)                                     // it kills the red twin and the blue hunter (not the white twin)
                 if (t.twinKind != 2 && !t.twinZap && t.st != 30 && t.st != 1 && t.st != 32 && t.r.b - 4 > s.acidY) { t.twinZap = true; t.health = 0; t.stunT = 0; }
         }                                                    // the code lock (CODE 3 $0286)
