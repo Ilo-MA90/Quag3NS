@@ -34,6 +34,13 @@
 #endif
 #include "qoi.h"
 
+#ifdef TITLE_HI
+static constexpr int kTitleK = 2;     // (Quagmire 3) the picture is put together at twice its size, for a TV's 1920 x 1080: its
+static bool titleHiLayer(const char* n) { return !std::strcmp(n, "base") || !std::strcmp(n, "objects") || !std::strcmp(n, "press") || !std::strcmp(n, "ringfront"); }
+#else                                 //  detailed layers are stored enlarged and sharpened; the soft ones (clouds, mist...) as they were
+static constexpr int kTitleK = 1;
+static bool titleHiLayer(const char*) { return false; }
+#endif
 namespace titleanim {
 using ::qoiDecode;
 
@@ -47,19 +54,25 @@ public:
         free(); ren = r; ok = true;
         for (int i = 0; i < kTitleLayerCount; i++) {
             const TitleLayer& L = kTitleLayers[i]; int w, h; std::vector<Uint8> px;
+#ifdef TITLE_B64
+            std::vector<unsigned char> raw = fromBase64(L.qoi);      // (Quagmire 3's layers are kept as base64 text)
+            if (raw.empty() || !qoiDecode(raw.data(), (unsigned)raw.size(), w, h, px)) { ok = false; continue; }
+#else
             if (!qoiDecode(L.qoi, L.len, w, h, px)) { ok = false; continue; }
+#endif
             SDL_Texture* t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);   // (bytes R,G,B,A)
             if (!t) { ok = false; continue; }
             SDL_UpdateTexture(t, nullptr, px.data(), w * 4);
             SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
-            layers.push_back({t, L.x, L.y, w, h}); names.push_back(L.name);
+            const int k = titleHiLayer(L.name) ? kTitleK : 1;          // (an enlarged layer still covers its place in the 960 x 540 picture)
+            layers.push_back({t, L.x, L.y, w / k, h / k}); names.push_back(L.name);
         }
         // the glint: a soft band of light, 48 px across (it is turned to lean as it crosses)
         { std::vector<Uint8> g(48 * 4 * 4); for (int y = 0; y < 4; y++) for (int x = 0; x < 48; x++) {
               float v = std::exp(-((x - 23.5f) * (x - 23.5f)) / (2 * 9.0f * 9.0f)); Uint8* q = &g[(y * 48 + x) * 4]; q[0] = q[1] = q[2] = (Uint8)(255 * v); q[3] = 255; }
           glintBand = SDL_CreateTexture(r, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, 48, 4);
           if (glintBand) { SDL_UpdateTexture(glintBand, nullptr, g.data(), 48 * 4); SDL_SetTextureBlendMode(glintBand, SDL_BLENDMODE_ADD); } }
-        canvas = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 960, 540);
+        canvas = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 960 * kTitleK, 540 * kTitleK);
         const Layer* lm = get("logomask"); if (lm) glintT = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, lm->w, lm->h);
         planetT = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 95, 95);
         if (planetT) SDL_SetTextureBlendMode(planetT, SDL_BLENDMODE_BLEND);
@@ -82,7 +95,7 @@ public:
     void draw(float s, const SDL_FRect& dst) {
         if (!ok) return;
         SDL_Texture* prev = SDL_GetRenderTarget(ren);
-        SDL_SetRenderTarget(ren, canvas); SDL_RenderSetScale(ren, 1, 1); SDL_RenderSetClipRect(ren, nullptr);
+        SDL_SetRenderTarget(ren, canvas); SDL_RenderSetScale(ren, (float)kTitleK, (float)kTitleK); SDL_RenderSetClipRect(ren, nullptr);
         const float TAU = 6.2831853f;
         blit("base", 0, 0, 255, SDL_BLENDMODE_NONE);
         // the clouds: drifting slowly about where they are painted (up to ~20 px), never showing an edge
@@ -120,7 +133,7 @@ public:
         blit("objects", 0, 0, 255, SDL_BLENDMODE_BLEND);                // the logo, title, moon, planet, figure (they stay)
         // the planet's bands turn: a row at a time across its disc, lit as the planet is, under the front of its ring
         if (const Layer* bd = get("bands")) if (planetT) {
-            SDL_SetRenderTarget(ren, planetT); SDL_SetRenderDrawColor(ren, 0, 0, 0, 0); SDL_RenderClear(ren);
+            SDL_SetRenderTarget(ren, planetT); SDL_RenderSetScale(ren, 1, 1); SDL_SetRenderDrawColor(ren, 0, 0, 0, 0); SDL_RenderClear(ren);
             const float cx = 47.5f, cy = 47.5f, r = 46.5f; float off = std::fmod(s * 6, 1920.0f);
             SDL_SetTextureBlendMode(bd->t, SDL_BLENDMODE_NONE); SDL_SetTextureAlphaMod(bd->t, 255);
             for (int y = 0; y < 95; y++) {
@@ -131,7 +144,7 @@ public:
                 SDL_FRect dr{cx - hw, (float)y, 2 * hw, 1}; SDL_RenderCopyF(ren, bd->t, &sr, &dr);
             }
             if (const Layer* ps = get("planetshade")) { SDL_SetTextureBlendMode(ps->t, SDL_BLENDMODE_MOD); SDL_RenderCopy(ren, ps->t, nullptr, nullptr); }
-            SDL_SetRenderTarget(ren, canvas);
+            SDL_SetRenderTarget(ren, canvas); SDL_RenderSetScale(ren, (float)kTitleK, (float)kTitleK);
             SDL_SetTextureAlphaMod(planetT, 140); SDL_FRect pd{869 - 47.0f, 61 - 47.0f, 95, 95}; SDL_RenderCopyF(ren, planetT, nullptr, &pd);
             blit("ringfront", 0, 0, 255, SDL_BLENDMODE_BLEND);
         }
@@ -140,11 +153,11 @@ public:
             float g = std::fmod(s, 5.0f) / 1.6f;
             if (g < 1) {
                 float fade = std::sin(1.5707963f * std::min(g / 0.25f, 1.0f)) * std::pow(1 - g, 1.3f);
-                SDL_SetRenderTarget(ren, glintT); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren);
+                SDL_SetRenderTarget(ren, glintT); SDL_RenderSetScale(ren, 1, 1); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren);
                 float bx = TITLE_GLINT_X0 + g * (TITLE_GLINT_X1 - TITLE_GLINT_X0) - lm->x;
                 SDL_FRect br{bx - 24, -120, 48, (float)lm->h + 240}; SDL_RenderCopyExF(ren, glintBand, nullptr, &br, 31.0, nullptr, SDL_FLIP_NONE);
                 SDL_SetTextureBlendMode(lm->t, SDL_BLENDMODE_MOD); SDL_RenderCopy(ren, lm->t, nullptr, nullptr);
-                SDL_SetRenderTarget(ren, canvas);
+                SDL_SetRenderTarget(ren, canvas); SDL_RenderSetScale(ren, (float)kTitleK, (float)kTitleK);
                 SDL_SetTextureAlphaMod(glintT, (Uint8)(255 * 0.30f * fade)); SDL_FRect gd{(float)lm->x, (float)lm->y, (float)lm->w, (float)lm->h}; SDL_RenderCopyF(ren, glintT, nullptr, &gd);
             }
         }
@@ -171,11 +184,20 @@ public:
         // Press Start: a slow, deep pulse
         { float k = 0.5f + 0.5f * std::cos(TAU * s / 3.33f); float p = 0.28f + 0.72f * std::pow(k, 1.6f);
           blit("press", 0, 0, (Uint8)(255 * (1 - p)), SDL_BLENDMODE_BLEND); }
-        SDL_SetRenderTarget(ren, prev);
+        SDL_SetRenderTarget(ren, prev); SDL_RenderSetScale(ren, 1, 1);
         SDL_SetTextureBlendMode(canvas, SDL_BLENDMODE_NONE); SDL_SetTextureScaleMode(canvas, SDL_ScaleModeLinear);
         SDL_RenderCopyF(ren, canvas, nullptr, &dst);
     }
 private:
+    static std::vector<unsigned char> fromBase64(const char* t) {
+        static const std::string al = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        int map[256]; for (int& m : map) m = -1; for (int i = 0; i < 64; i++) map[(unsigned char)al[i]] = i;
+        std::vector<unsigned char> out; out.reserve(std::strlen(t) * 3 / 4);
+        unsigned acc = 0; int bits = 0;
+        for (const char* p = t; *p; p++) { int v = map[(unsigned char)*p]; if (v < 0) continue;
+            acc = (acc << 6) | (unsigned)v; bits += 6; if (bits >= 8) { bits -= 8; out.push_back((unsigned char)((acc >> bits) & 0xFF)); } }
+        return out;
+    }
     struct Drift { float x, y, v, ang, life0, br; bool big; };
     SDL_Renderer* ren = nullptr;
     std::vector<Layer> layers; std::vector<std::string> names;

@@ -1046,7 +1046,7 @@ struct App {
         g.rect(nxDst.x + kSideX * sx, nxDst.y + 448 * sy, kLevelW * sx, (kLevelH - 448) * sy, rgb(0x000000, (Uint8)(255 * a * 0.15f * blur)));
     }
     static constexpr int kCanvasW = 854, kSideX = 107;             // 16:9 at Sammy's 480 lines: the level in the middle, its background continued at the sides
-    static constexpr const char* kBuild = "v0.0.16";
+    static constexpr const char* kBuild = "v0.0.17";
     // the game (as the Quagmire and Sammy ports): a title screen, + starts a new game, the levels in order; every 5th
     // level is a checkpoint, kept in progress.txt (the furthest level reached), and Level Select starts at any one reached
     int nxMode = 3;                                                 // not playing: 0 the title screen, 1 My Levels (the SD card's), 2 the end, 3 the start-up card
@@ -2057,37 +2057,41 @@ struct App {
         return t;
     }
     void drawSign() {
+        // (the Switch and Deck: the box and its words grow with the level's enlargement, so they read at the same size
+        //  as the level itself, handheld or on a TV; on the Mac, as they were)
+        const float K = switchUI ? std::max(1.0f, fs_) : 1.0f;
+        const float fsz = 15 * K, lh = 20 * K, rh0 = 22 * K, pad = 16 * K, hint = 12 * K;
         if (quizUp()) {                                                     // a white twin's question, in a sign's box (the game waits)
             std::vector<std::string> parts = quizParts(L.enemies[sam.signNow - kQuizBase]);
-            float w = std::min(460.0f, kLevelW * fs_ - 40), x0 = fx + (kLevelW * fs_ - w) / 2, y0 = fy + kLevelH * fs_ * 0.24f;
-            auto rowsOf = [&](const std::string& s, float width) { return std::max(1.0f, std::ceil(g.textWidth(s, 15) / width)); };
-            float h = 64 + 20 * rowsOf(parts[0], w - 32) + 8;
-            for (size_t i = 1; i < parts.size(); i++) h += 22 * rowsOf(parts[i], w - 56);
-            g.roundRect(x0, y0, w, h, 8, rgb(0xf4f1e4, 245)); g.frame(x0, y0, w, h, rgb(0x000000), 2);
-            float y = y0 + 16; g.textWrap(parts[0], x0 + 16, y, w - 32, 15, rgb(0x101010)); y += 20 * rowsOf(parts[0], w - 32) + 8;
+            float w = std::min(460.0f * K, kLevelW * fs_ - 40 * K), x0 = fx + (kLevelW * fs_ - w) / 2, y0 = fy + kLevelH * fs_ * 0.24f;
+            auto rowsOf = [&](const std::string& s, float width) { return std::max(1.0f, std::ceil(g.textWidth(s, fsz) / width)); };
+            float h = 64 * K + lh * rowsOf(parts[0], w - 2 * pad) + 8 * K;
+            for (size_t i = 1; i < parts.size(); i++) h += rh0 * rowsOf(parts[i], w - 56 * K);
+            g.roundRect(x0, y0, w, h, 8 * K, rgb(0xf4f1e4, 245)); g.frame(x0, y0, w, h, rgb(0x000000), 2 * K);
+            float y = y0 + pad; g.textWrap(parts[0], x0 + pad, y, w - 2 * pad, fsz, rgb(0x101010)); y += lh * rowsOf(parts[0], w - 2 * pad) + 8 * K;
             quizRows.clear();
             for (size_t i = 1; i < parts.size(); i++) {
-                float rh = 22 * rowsOf(parts[i], w - 56); bool on = (int)i - 1 == quizSel;
-                quizRows.push_back({x0 + 10, y - 3, w - 20, rh});
-                if (on) g.roundRect(x0 + 10, y - 3, w - 20, rh, 5, rgb(0xd8d0b0, 255));
-                g.text(on ? ">" : "", x0 + 20, y, 15, rgb(0x101010), true);
-                g.textWrap(parts[i], x0 + 40, y, w - 56, 15, rgb(0x101010)); y += rh;
+                float rh = rh0 * rowsOf(parts[i], w - 56 * K); bool on = (int)i - 1 == quizSel;
+                quizRows.push_back({x0 + 10 * K, y - 3 * K, w - 20 * K, rh});
+                if (on) g.roundRect(x0 + 10 * K, y - 3 * K, w - 20 * K, rh, 5 * K, rgb(0xd8d0b0, 255));
+                g.text(on ? ">" : "", x0 + 20 * K, y, fsz, rgb(0x101010), true);
+                g.textWrap(parts[i], x0 + 40 * K, y, w - 56 * K, fsz, rgb(0x101010)); y += rh;
             }
-            g.text(switchUI ? "Up / down to choose, A to answer" : "Up / down (or the mouse) to choose, Enter to answer", x0 + 16, y0 + h - 26, 12, rgb(0x606060));
+            g.text(switchUI ? "Up / down to choose, A to answer" : "Up / down (or the mouse) to choose, Enter to answer", x0 + pad, y0 + h - 26 * K, hint, rgb(0x606060));
             return;
         }
         if (playing && sam.signNow >= 0 && sam.signNow < (int)L.signs.size()) {   // a sign's message (the game waits)
             std::string tx = signWords(L.signs[sam.signNow].text); for (auto& c : tx) if (c == '|') c = '\n';
-            float w = std::min(460.0f, kLevelW * fs_ - 40), x0 = fx + (kLevelW * fs_ - w) / 2, y0 = fy + kLevelH * fs_ * (L.signs[sam.signNow].isMessage() ? 0.07f : 0.28f);   // (a message: high up, clear of the play)
+            float w = std::min(460.0f * K, kLevelW * fs_ - 40 * K), x0 = fx + (kLevelW * fs_ - w) / 2, y0 = fy + kLevelH * fs_ * (L.signs[sam.signNow].isMessage() ? 0.07f : 0.28f);   // (a message: high up, clear of the play)
             std::vector<std::string> lines; { std::string cur; for (char c : tx) { if (c == '\n') { lines.push_back(cur); cur.clear(); } else cur += c; } lines.push_back(cur); }
-            float h = 64; for (auto& ln : lines) h += 20 * std::max(1.0f, std::ceil(g.textWidth(ln, 15) / (w - 32)));
-            g.roundRect(x0, y0, w, h, 8, rgb(0xf4f1e4, 245)); g.frame(x0, y0, w, h, rgb(0x000000), 2);
-            float y = y0 + 16; for (auto& ln : lines) { g.textWrap(ln, x0 + 16, y, w - 32, 15, rgb(0x101010)); y += 20 * std::max(1.0f, std::ceil(g.textWidth(ln, 15) / (w - 32))); }
+            float h = 64 * K; for (auto& ln : lines) h += lh * std::max(1.0f, std::ceil(g.textWidth(ln, fsz) / (w - 2 * pad)));
+            g.roundRect(x0, y0, w, h, 8 * K, rgb(0xf4f1e4, 245)); g.frame(x0, y0, w, h, rgb(0x000000), 2 * K);
+            float y = y0 + pad; for (auto& ln : lines) { g.textWrap(ln, x0 + pad, y, w - 2 * pad, fsz, rgb(0x101010)); y += lh * std::max(1.0f, std::ceil(g.textWidth(ln, fsz) / (w - 2 * pad))); }
             if (L.signs[sam.signNow].isMessage()) {                       // (Quagmire 3: a message: a press goes on only after a moment)
-                if (msgHold >= kMsgHold) g.text(switchUI ? "Press any button to go on" : "Press any key or click to go on", x0 + 16, y0 + h - 26, 12, rgb(0x606060));
-                else { float bw = (w - 32) * msgHold / (float)kMsgHold; g.rect(x0 + 16, y0 + h - 20, bw, 3, rgb(0xb0a890)); }
+                if (msgHold >= kMsgHold) g.text(switchUI ? "Press any button to go on" : "Press any key or click to go on", x0 + pad, y0 + h - 26 * K, hint, rgb(0x606060));
+                else { float bw = (w - 2 * pad) * msgHold / (float)kMsgHold; g.rect(x0 + pad, y0 + h - 20 * K, bw, 3 * K, rgb(0xb0a890)); }
             } else
-            g.text(switchUI ? "Press A to go on" : "Press any key or click to go on", x0 + 16, y0 + h - 26, 12, rgb(0x606060));
+            g.text(switchUI ? "Press A to go on" : "Press any key or click to go on", x0 + pad, y0 + h - 26 * K, hint, rgb(0x606060));
         }
     }
     void drawHelp() {
